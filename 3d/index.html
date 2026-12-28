@@ -31236,6 +31236,89 @@ on('tick', dt => {
   wfT = 0.2;
   if (nearFire()) for (const m of MOBS) if (m.t === 'wolf' && !m.dead && d2(m, P) < 6.5) m.fear = Math.max(m.fear || 0, 0.8);
 });
+// ===== ОКНО ТЕЛЕГРАМА И ТЕЛЕФОН =====
+// мышь не захватывается (бывает во встроенных окнах): камера идёт за курсором, а у края окна продолжает поворот
+let lkOk = 0,
+  lkBad = 0,
+  lkT = 0,
+  FREEM = 0;
+const CUR = { x: 0, y: 0, in: 0 };
+function freeMouse() {
+  if (FREEM || lkOk) return;
+  FREEM = NOLOCK = 1;
+  if (mode === 'pause') pause(0);
+  help('Окно не даёт захватить мышь. Камера идёт за курсором, у края окна поворот продолжается.');
+}
+function lkMiss() {
+  // два отказа подряд с паузой: одиночный отказ бывает сразу после Escape
+  if (lkOk || FREEM || document.pointerLockElement) return;
+  const t = performance.now();
+  if (t - lkT < 700) return;
+  lkT = t;
+  if (++lkBad >= 2 || !document.documentElement.requestPointerLock) freeMouse();
+}
+document.addEventListener('pointerlockchange', () => {
+  if (document.pointerLockElement) lkOk = 1;
+});
+document.addEventListener('pointerlockerror', lkMiss);
+addEventListener('mousedown', () => setTimeout(() => mode !== 'title' && ['play', 'dlg', 'cut'].includes(mode) && lkMiss(), 500));
+addEventListener('mousemove', e => {
+  CUR.x = e.clientX;
+  CUR.y = e.clientY;
+  CUR.in = 1;
+});
+document.addEventListener('mouseleave', () => (CUR.in = 0));
+on('tick', dt => {
+  if (!FREEM || !CUR.in) return;
+  const w = innerWidth,
+    h = innerHeight,
+    e = Math.min(90, w * 0.1),
+    k = (a, b) => Math.max(0, 1 - a / b);
+  mdx += (k(w - 1 - CUR.x, e) - k(CUR.x, e)) * dt * 900;
+  mdy += (k(h - 1 - CUR.y, 50) - k(CUR.y, 50)) * dt * 420;
+});
+// телефон: управления пальцами в 3D нет, показываем дорогу к 2D-версии
+function phoneOnly(tg) {
+  return !!(tg && ['android', 'ios'].includes(tg.platform)) || (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches);
+}
+function phoneMsg() {
+  const r = $('#title .row');
+  if (!r || r.dataset.ph) return;
+  r.dataset.ph = 1;
+  const d = document.createElement('div');
+  d.className = 'sub';
+  d.textContent = 'Эта версия для компьютера: нужны клавиатура и мышь.';
+  r.innerHTML = '';
+  r.before(d);
+  if (/\/3d\//.test(location.pathname)) {
+    const b = document.createElement('button');
+    b.textContent = 'Открыть версию для телефона';
+    b.onclick = () => (location.href = '../' + location.search + location.hash);
+    r.append(b);
+  }
+}
+on('init', () => {
+  // кнопки меню ещё понадобятся загрузке, поэтому подменяем их после неё
+  const go = tg => phoneOnly(tg) && setTimeout(phoneMsg, 60);
+  go(null);
+  if (!/tgWebApp/.test(location.hash + location.search)) return;
+  const s = document.createElement('script');
+  s.src = 'https://telegram.org/js/telegram-web-app.js';
+  s.onload = () => {
+    const t = window.Telegram && window.Telegram.WebApp;
+    if (!t) return;
+    const v = n => t.isVersionAtLeast(n);
+    try {
+      t.ready();
+      t.expand();
+      if (v('6.1')) (t.setHeaderColor('#08080d'), t.setBackgroundColor('#08080d'));
+      if (v('6.2')) t.enableClosingConfirmation();
+      if (v('7.7')) t.disableVerticalSwipes();
+    } catch (e) {}
+    go(t);
+  };
+  document.head.appendChild(s);
+});
 
 // ===== ЭФФЕКТЫ МИРА =====
 const GSP = [],
