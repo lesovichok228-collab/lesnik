@@ -16816,7 +16816,7 @@ function fellW(o) {
   const cut = o.b > 0,
     tm = cut ? 2.6 : 2.1;
   if (!own('axe')) {
-    if (!cut) return toast('Без топора ствол не взять');
+    if (!cut) return toast('Без топора ствол не взять. Топор: верстак, «Мастерить», «Инструмент»');
     return hold0(() => ((o.b = 0), gain({ branch: 3 }), fellShow(o)), 5, { an: 'dig', ad: 5, w: null, k: () => rustle() });
   }
   if (!cut && !emit('logFit') && bagW() + IT.log.w > bagMax() * 1.7) return toast('Спина против. Отнеси, что взял');
@@ -22111,7 +22111,7 @@ const USE = [
   { n: 'Болторез', d: 'Перекусит ворота свалки', c: { scrap: 12, tape: 1 }, lv: 2, cat: 'tool', once: 'cutter', f: () => (S.f.cutter = 1) },
 ];
 on('bagMax', () => (S.f.pack ? 12 : 0));
-const CCAT = { put: 'Поставить', med: 'Медицина', use: 'Расходники', mat: 'Материалы', tool: 'Инструмент', wpn: 'Ближний бой', rng: 'Дальний бой', arm: 'Одежда', food: 'Еда', part: 'Запчасти', etc: 'Разное' };
+const CCAT = { tool: 'Инструмент', put: 'Поставить', med: 'Медицина', use: 'Расходники', mat: 'Материалы', wpn: 'Ближний бой', rng: 'Дальний бой', arm: 'Одежда', food: 'Еда', part: 'Запчасти', etc: 'Разное' };
 let craftC = 'all';
 function craftList() {
   const L = [];
@@ -22132,27 +22132,43 @@ function craftList() {
     if (!u || !u.n || typeof u.f !== 'function' || (u.once && S.f[u.once])) continue;
     add(u.cat, u.n, u.d, u.c, u.lv, u.f, { ok: u.ok, one: u.once });
   }
+  // оружие, топор и одежда: то же, что во вкладке «Оружие», чтобы верстак не молчал
   const gear = (o, cat) => {
     for (const k in o) {
-      const it = o[k];
-      if (!it || k === 'fist' || k === 'none') continue;
-      const got = own(k);
-      if (!it.c && !got) continue; // без рецепта: только находкой
-      if ((it.lv || 0) > benchLv() + 1 && !got) continue;
-      const eq = cat === 'arm' ? S.arm === k : S.cur === k,
-        d =
-          cat === 'arm'
-            ? [it.k != null && it.k < 1 && `урон −${Math.round((1 - it.k) * 100)}%`, it.warm != null && `тепло +${it.warm}°`].filter(Boolean).join(', ')
-            : [it.d != null && `урон ${it.d}`, it.dur && `прочность ${it.dur}`].filter(Boolean).join(', '),
-        wear = () => (cat === 'arm' ? (S.arm = k) : ((S.cur = k), cat === 'wpn' ? (S.wpn = k) : (S.rng = k)));
-      add(cat, it.n || k, [d, it.x].filter(Boolean).join('. '), it.c, it.lv, () => {
+      const w = o[k];
+      if (!w || !w.c || k === 'torch' || own(k)) continue;
+      const c = k === 'axe' ? 'tool' : cat,
+        x = cat === 'arm' ? `урон по тебе −${Math.round((1 - w.k) * 100)}%, тепло +${w.warm}°` : `урон ${w.d}`,
+        d = [k === 'axe' ? 'Валит ёлки, пилит дрова, бьёт' : '', x, w.x && k !== 'axe' ? w.x : ''].filter(Boolean).join(', ');
+      if (S.cb.brk.includes(k)) {
+        add(c, 'Починить: ' + w.n.toLowerCase(), 'Сломано. ' + d, fixCost(k), 1, () => {
+          S.cb.brk = S.cb.brk.filter(q => q !== k);
+          S.own.push(k);
+          S.cb.dur[k] = durM(k);
+          toast('Починил: ' + w.n);
+        }, { one: 1, btn: 'Чинить' });
+        continue;
+      }
+      if ((w.lv || 0) > benchLv() + 1) continue;
+      add(c, w.n, d, w.c, w.lv, () => {
         S.own.push(k);
-        emit('made', k, cat);
-        wear();
-        toast('Готово: ' + it.n);
-      }, { one: 1, got, eq, wear, ok: () => !it.need || !!S.f[it.need] || 'ещё не из чего' });
+        if (cat === 'arm') S.arm = k;
+        else {
+          delete S.cb.dur[k];
+          takeW(k);
+        }
+        sfx('quest');
+        toast('Готово: ' + w.n);
+        emit('craftW', k);
+      }, { one: 1, ok: () => !w.need || !!S.f[w.need] || 'ещё не из чего' });
     }
   };
+  gear(WPN, 'wpn');
+  gear(RNG, 'rng');
+  gear(ARM, 'arm');
+  // топор первым: без него избу не поднять
+  const ax = L.findIndex(r => r.cat === 'tool' && /^(Топор|Починить: топор)/.test(r.n));
+  if (ax > 0) L.unshift(L.splice(ax, 1)[0]);
   return L;
 }
 function craftTab(row, btn) {
@@ -29802,7 +29818,7 @@ const Q = [
     d: () => {
       const h = hutShelter();
       const n = ['w_l', 'w_b', 'w_r', 'w_f'].filter(k => S.rep[k]).length;
-      return `Подними избу: каркас, четыре стены, крыша, дверь. Стен: ${n} из 4, крыша ${S.rep.roof ? 'есть' : 'нет'}, дверь ${S.rep.door ? 'есть' : 'нет'}. Топор делается на верстаке, доски пилят на козлах`;
+      return `Подними избу: каркас, четыре стены, крыша, дверь. Стен: ${n} из 4, крыша ${S.rep.roof ? 'есть' : 'нет'}, дверь ${S.rep.door ? 'есть' : 'нет'}. Топор делают на верстаке: «Мастерить», «Инструмент». Доски пилят на козлах`;
     },
     to: () => hutT(),
     ok: () => wallsOk(),
@@ -39588,7 +39604,10 @@ on('warm', () => {
   return w;
 });
 on('act', () => (fwOn('mit') && S.warm < 35 && tempOut() < -10 ? 1.12 : S.fo.vit < 10 ? 0.85 : undefined));
-on('craftW', k => ARM[k] && (S.fo.wr.arm = 100));
+on('craftW', k => {
+  skUp('carp', 2);
+  if (ARM[k]) S.fo.wr.arm = 100;
+});
 on('made', (k, c) => c === 'arm' && (S.fo.wr.arm = 100));
 let foWT = 0;
 function foWear(dt) {
