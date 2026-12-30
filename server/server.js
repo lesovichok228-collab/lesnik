@@ -1,4 +1,4 @@
-// «Лесник Онлайн»: один процесс, http + WebSocket, одна комната.
+// «Пошла возня»: один процесс, http + WebSocket, одна комната.
 import http from 'node:http';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -51,7 +51,7 @@ export function cleanName(raw, taken = new Set()) {
   for (let i = 2; ; i++) { const s = ' ' + i, m = Array.from(n).slice(0, 18 - s.length).join('').trim() + s; if (!taken.has(low(m))) return m; }
 }
 
-export async function startServer({ port = 8080, host, token = '', root = ROOT, sim = new Sim({ bots: true, calm: true }), quiet = false } = {}) {
+export async function startServer({ port = 8080, host, token = '', root = ROOT, sim = new Sim({ bots: true }), quiet = false } = {}) {
   const log = quiet ? () => { } : console.log;
   const clients = new Set(), ips = new Map(), gone = new Map(); // gone: uid → счёт недавно вышедших
   const online = () => { let n = 0; for (const c of clients) if (c.id) n++; return n; };
@@ -65,7 +65,7 @@ export async function startServer({ port = 8080, host, token = '', root = ROOT, 
     try { u = decodeURIComponent(req.url.split('?')[0].split('#')[0]); } catch { return fail(400, 'плохой адрес'); }
     if (u === '/health') {
       res.writeHead(200, { 'Content-Type': MIME.json, 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' });
-      return res.end(req.method === 'HEAD' ? undefined : JSON.stringify({ ok: true, online: online(), players: sim.players.size }));
+      return res.end(req.method === 'HEAD' ? undefined : JSON.stringify({ ok: true, online: online(), players: online(), mode: sim.mode ? sim.mode.title : '' }));
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return fail(405, 'только GET');
     if (u.includes('\0') || u.includes('\\') || u.split('/').some(s => s.startsWith('.'))) return fail(404, 'не найдено');
@@ -132,7 +132,7 @@ export async function startServer({ port = 8080, host, token = '', root = ROOT, 
     const n = (ips.get(c.ip) || 1) - 1;
     if (n > 0) ips.set(c.ip, n); else ips.delete(c.ip);
     const p = c.id && sim.players.get(c.id);
-    if (p) { if (c.uid) gone.set(c.uid, { k: p.k, d: p.d, s: p.s, rn: sim.round.n, t: Date.now() }); sim.remove(c.id); }
+    if (p) { if (c.uid) gone.set(c.uid, { k: p.tot, t: Date.now() }); sim.remove(c.id); }
     c.id = 0;
   }
   function message(c, d, bin) {
@@ -159,7 +159,6 @@ export async function startServer({ port = 8080, host, token = '', root = ROOT, 
     else if (m.t === 'ch') sim.setChar(c.id, m.ch);
     else if (m.t === 'say') sim.say(c.id, m.i);
     else if (m.t === 'chat') sim.chat(c.id, m.m);
-    else if (m.t === 'opt') c.all = !!m.all; // слышать всех, а не только соседей
   }
   function join(c, m) {
     const tg = checkTg(m.tg, token), now = Date.now();
@@ -167,9 +166,9 @@ export async function startServer({ port = 8080, host, token = '', root = ROOT, 
     // оборвалась сеть, а старое соединение ещё висит: забираем место себе
     if (c.uid) for (const o of [...clients]) if (o !== c && o.id && o.uid === c.uid && now - o.seen > STALE) { drop(o); o.ws.terminate(); }
     if (online() >= MAX_PLAYERS) { send(c, '{"t":"full"}'); c.ws.close(1013, 'full'); return; }
-    const taken = new Set([...sim.players.values()].map(p => p.name.toLowerCase()));
+    const taken = new Set([...sim.players.values()].filter(p => !p.bot).map(p => p.name.toLowerCase()));
     const name = cleanName(tg ? [tg.first_name, tg.last_name].filter(Boolean).join(' ') || tg.username : m.name, taken);
-    const g = c.uid && gone.get(c.uid), keep = g && now - g.t < UID_KEEP && g.rn === sim.round.n ? g : null;
+    const g = c.uid && gone.get(c.uid), keep = g && now - g.t < UID_KEEP ? g : null;
     gone.delete(c.uid);
     c.id = sim.add({ name, ch: m.ch, uid: c.uid, keep, ver: !!tg });
     send(c, JSON.stringify(sim.hello(c.id)));
@@ -182,7 +181,7 @@ export async function startServer({ port = 8080, host, token = '', root = ROOT, 
     for (const o of clients) {
       if (o === c || !o.id || o.ws.bufferedAmount > 16384) continue;
       const p = sim.players.get(o.id);
-      if (!p || !o.all && (p.x - a.x) ** 2 + (p.z - a.z) ** 2 > VOICE_RANGE ** 2) continue;
+      if (!p) continue;
       if (!out) { out = Buffer.allocUnsafe(d.length + 2); out[0] = 1; out.writeUInt16LE(c.id, 1); d.copy(out, 3, 1); }
       send(o, out);
     }
@@ -230,7 +229,7 @@ export async function startServer({ port = 8080, host, token = '', root = ROOT, 
 
   await new Promise((ok, no) => { server.once('error', no); server.listen(port, host, ok); });
   loop();
-  log('Лесник Онлайн: порт ' + server.address().port);
+  log('Пошла возня: порт ' + server.address().port);
   async function close() {
     if (closed) return;
     closed = true; clearTimeout(timer); clearInterval(beat);

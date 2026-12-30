@@ -82,7 +82,7 @@ export class Net {
     this.close();
     const { Sim } = await import('../shared/sim.js');
     this.join = join;
-    const sim = (this.sim = new Sim({ bots: true, calm: true }));
+    const sim = (this.sim = new Sim({ bots: true }));
     const id = (this.sid = sim.add({ name: join.name, ch: join.ch, uid: 'me' }));
     this.on.msg(JSON.parse(JSON.stringify(sim.hello(id))));
     let last = performance.now(),

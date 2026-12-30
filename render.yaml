@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: lesnik-online
+    name: poshla-voznya
     runtime: docker
     plan: free
     branch: online

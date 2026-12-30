@@ -1,5 +1,5 @@
 // Telegram Mini App. Вне Telegram всё безопасно превращается в пустышки.
-const BG = '#08080d';
+const BG = '#1c0d3d';
 const raw = (() => {
   // данные запуска есть в адресе ещё до загрузки библиотеки, а telegram.org может быть недоступен
   const read = s => new URLSearchParams(String(s || '').replace(/^[#?]/, ''));
@@ -108,14 +108,14 @@ export const tg = {
   // ссылка: window.LESNIK_BOT (например https://t.me/бот/игра) или адрес страницы без параметров запуска
   link() { return (window.LESNIK_BOT || location.origin + location.pathname).trim(); },
   // → 'sent' | 'copied' | 'fail'
-  async share(text = 'Го в Лесник Онлайн, я уже дерусь') {
+  async share(text = 'Пошла возня! Залетай, я уже всех толкаю') {
     const url = tg.link();
     if (W) {
       const u = 'https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(text);
       if (quiet(() => (W.openTelegramLink(u), true))) return 'sent';
     }
     if (navigator.share) {
-      try { await navigator.share({ title: 'Лесник Онлайн', text, url }); return 'sent'; } catch (e) { if (e && e.name === 'AbortError') return 'sent'; }
+      try { await navigator.share({ title: 'Пошла возня', text, url }); return 'sent'; } catch (e) { if (e && e.name === 'AbortError') return 'sent'; }
     }
     try { await navigator.clipboard.writeText(text + ' ' + url); return 'copied'; } catch (e) { return 'fail'; }
   },

@@ -18,7 +18,7 @@ for (let i = 0; i < 10 && !ok; i++) {
 }
 if (!ok) { console.log('Не нашёл свободный порт. Закройте старые окна игры и запустите снова.'); process.exit(1); }
 const local = 'http://localhost:' + port;
-console.log('\n  ЛЕСНИК ОНЛАЙН запущен. Не закрывайте это окно, пока играете.\n\n  На этом компьютере:  ' + local);
+console.log('\n  ПОШЛА ВОЗНЯ: игра запущена. Не закрывайте это окно, пока играете.\n\n  На этом компьютере:  ' + local);
 for (const a of Object.values(networkInterfaces()).flat()) if (a && a.family === 'IPv4' && !a.internal && /^(192\.168|10\.)/.test(a.address)) console.log('  В домашнем Wi-Fi:    http://' + a.address + ':' + port + '  (без голоса)');
 if (win) spawn('cmd', ['/c', 'start', '', local], { stdio: 'ignore' });
 

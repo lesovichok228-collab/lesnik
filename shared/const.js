@@ -1,21 +1,17 @@
 // Общие данные клиента и сервера. Единственный источник правды.
-export const TICK = 30, DT = 1 / TICK, SNAP_EVERY = 2; // снимок раз в 2 тика = 15 Гц
-export const MAX_PLAYERS = 40, BOT_FILL = 6; // пока людей мало, ботов добираем до BOT_FILL бойцов
-export const ROUND = 300, BREAK = 10, RESPAWN = 3, PROTECT = 2.5, VOICE_RANGE = 45;
-export const PR = 0.45; // радиус бойца, м
-export const BTN = { ATK: 1, HEAVY: 2, BLOCK: 4, DODGE: 8, SKILL: 16, THROW: 32, SPRINT: 64 };
-export const ACT = { IDLE: 0, L1: 1, L2: 2, L3: 3, HEAVY: 4, SKILL: 5, DODGE: 6, THROW: 7, HURT: 8, STUN: 9, DEAD: 10 };
-// длительность действия, с, и момент удара
+export const TICK = 30, DT = 1 / TICK, SNAP_EVERY = 2; // снимок 15 раз в секунду
+export const MAX_PLAYERS = 24, BOT_FILL = 8, ROUNDS = 5; // боты добирают до BOT_FILL
+export const T_INTRO = 5, T_RESULT = 5, T_PODIUM = 12; // секунды фаз
+export const PR = 0.45, PH = 1.5, KILL_Y = -9; // радиус и рост бойца, ниже этого он выпал
+export const GRAV = 26, JUMP = 9.6, VMAX = 6.4; // прыжок: высота ~1.75 м, дальность с разбега ~4.7 м, с нырком ~7
+export const VOICE_RANGE = 1e9; // голос слышат все
+export const BTN = { ATK: 1, HEAVY: 2, JUMP: 8, SKILL: 16, GRAB: 32 };
+export const ACT = { IDLE: 0, L1: 1, L2: 2, L3: 3, HEAVY: 4, SKILL: 5, DODGE: 6, THROW: 7, HURT: 8, STUN: 9, DEAD: 10 }; // DODGE = нырок
 export const ACTT = {
-  1: { d: 0.42, h: 0.17 }, 2: { d: 0.42, h: 0.17 }, 3: { d: 0.6, h: 0.26 }, 4: { d: 0.95, h: 0.5 },
-  5: { d: 0.7, h: 0.3 }, 6: { d: 0.42, h: 0 }, 7: { d: 0.5, h: 0.22 }, 8: { d: 0.28, h: 0 }, 9: { d: 1, h: 0 }, 10: { d: RESPAWN, h: 0 },
+  1: { d: 0.3, h: 0.1 }, 2: { d: 0.3, h: 0.1 }, 3: { d: 0.45, h: 0.17 }, 4: { d: 0.8, h: 0.42 }, 5: { d: 0.7, h: 0.25 },
+  6: { d: 0.55, h: 0 }, 7: { d: 0.35, h: 0.1 }, 8: { d: 0.3, h: 0 }, 9: { d: 1.2, h: 0 }, 10: { d: 2, h: 0 },
 };
-export const FL = { BLOCK: 1, PROT: 2, INVIS: 4, BUFF: 8, SLOW: 16, BOT: 32, VOICE: 64, SPIN: 128 };
-export const STAM = { max: 100, regen: 24, sprint: 14, dodge: 25, heavy: 22, block: 8 };
-export const PICK = {
-  sem: { n: 'Семечки', hp: 20, r: 12 }, tush: { n: 'Тушёнка', hp: 55, r: 25 },
-  chai: { n: 'Чай', st: 100, spd: 1.3, dur: 6, r: 20 }, ref: { n: 'РЕФ', dmg: 1.6, dur: 8, r: 45 },
-};
+export const FL = { PROT: 2, INVIS: 4, BUFF: 8, SLOW: 16, BOT: 32, VOICE: 64, SPIN: 128, OUT: 256, AIR: 512, HOLD: 1024, HELD: 2048, BALL: 4096, BIG: 8192, SIT: 16384 };
 // proj: как выглядит бросок. rng дальность удара от центра, м. v скорость бега м/с
 // sk.kind: dash рывок | slam удар по земле вокруг | shot снаряды | yell крик конусом | heal лечение | buff усиление
 //          spin вертушка | trap капкан | blink прыжок за спину | invis невидимость | pull притянуть
@@ -46,3 +42,5 @@ export const CH = [
   { k: 'hare', n: 'Кроль', m: 'hare', sc: 2.4, w: '', hp: 85, v: 6.5, dmg: 10, rng: 1.6, proj: 'carrot', d: 'Смотрит так, будто знает', sk: { kind: 'buff', n: 'Взгляд в душу', cd: 11, dur: 4, spd: 1.6, dmg: 1.25, def: 0.9 } },
 ];
 export const CHI = Object.fromEntries(CH.map((c, i) => [c.k, i]));
+// вес: тяжёлого труднее сдвинуть, но он медленнее. v0 множитель скорости
+for (const c of CH) { c.wt = +(0.72 + (c.hp - 80) / 100 * 0.62).toFixed(2); c.v0 = +(0.9 + (c.v - 3.9) / 2.6 * 0.18).toFixed(3); }

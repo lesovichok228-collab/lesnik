@@ -1,6 +1,7 @@
 // Экраны и HUD. Только DOM, three.js не нужен.
-import { CH, RESPAWN } from '../shared/const.js';
+import { CH, ROUNDS } from '../shared/const.js';
 import { tg } from './tg.js';
+import { likes } from './messages.js';
 
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => {
@@ -15,14 +16,32 @@ const LS = {
 };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const num = v => String(Math.round(v * 10) / 10).replace('.', ',');
-const NAMES = 20;
+const now = () => performance.now();
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const pl = (n, a, b, c) => (n % 10 === 1 && n % 100 !== 11 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? b : c);
+const again = (e, c) => { e.classList.remove(c); void e.offsetWidth; e.classList.add(c); };
+const NAMES = 24;
+
+// Сообщения чата с числом реакций, всё из MESSAGES.txt: бегущая строка, итог раунда, загрузка
+const MSG = [
+  [11, 'Накидайте реакций'], [9, 'Я погнал'], [9, 'Эта мемная)'], [9, 'фиксирую'], [8, 'повоняю тут малеха селедочкой, ничего?'], [7, 'что же ты такой обиженный то на всю жизнь'], [7, 'То что я скидывал было я не буду отрицать'], [7, 'Лесник жалуется на тебя'], [7, 'Я же заплатил'],
+  [6, 'салат называется все что под руку попалось'], [6, 'меня барби разлюбила'], [6, 'Ну ты хоть нас не покидай 😭'], [6, 'Всем природы 🐈🌞☀️❤️'], [6, 'Обещал зделал'], [6, 'Лесников станет больше'], [6, 'Наглая морда'], [6, 'шквалистый ветер'], [6, 'Я просто 842 на такси потратил'], [6, 'Это могла быть ты'],
+  [5, 'Кто на планету конфет?'], [5, 'Пираты есть в чате?'], [5, 'Такой кайф я никогда не испытывал'], [5, 'Брысь брысь'], [5, 'Чудовище'], [5, 'Лесник ты раньше другим был.'], [5, 'Пойду белок кормить'], [5, 'Шпрота лежанка'], [5, 'Я не знаю пока не доживу не узнаю'], [5, 'рефрефреф'], [5, 'Туннель работает'], [5, 'Терпим дальше'], [5, 'Качество и постоянство'], [5, 'Штраф за тарелку'], [5, 'Ура я живой'], [5, 'Езжай куда ехал'], [5, 'Он мне так и не вернул 405 рублей'], [5, 'сидим не бухтим лодку не раскачиваем'], [5, 'Чё за подставка нищенская'],
+  [4, 'тишину хапнули'], [4, 'поршень'], [4, 'знает место'], [4, 'Вы чё оборзели все'], [4, 'Пока только в цирке'], [4, 'весь сброд арчи чата собрался'], [4, 'Мне зубную пасту подарили а зубы нет'], [4, 'Сейчас самое лучшее время есть солянку с дыней'], [4, 'наносит ответный удар'], [4, 'У меня не чего не получается!'], [4, 'Лесника фура сбила'], [4, 'Я не бот'], [4, 'Нервничать будешь'], [4, 'Извинись'], [4, 'Похоже что на тапок'], [4, 'вставать в 4 на поезд'], [4, 'Обрел идеальную форму - шар'], [4, 'Расческа сломалась'], [4, 'Дверь закрывал головой'], [4, 'Главный по тунцу'], [4, 'Наконец-то снег'], [4, 'Держим кулаки.'], [4, 'У меня нет слов, одни эмоции...'], [4, 'лень было даже пробел нажать'],
+  [3, 'пошла возня'], [3, 'кажется началось'], [3, 'причина тряски'], [3, 'страха нет'], [3, 'пошла жара'], [3, 'о как'], [3, 'было было'],
+];
+const TITLES = { 1: ['Главный по тунцу', 'На все руки мастер!', 'Качество и постоянство', 'страха нет'], 2: ['Терпим дальше', 'фиксирую', 'Обещал зделал', 'Держим кулаки.'], 3: ['Ура я живой', 'о как', 'Пока только в цирке', 'знает место'], mid: ['Я не бот', 'У меня не сегодня...', 'было было', 'Езжай куда ехал', 'Дверь закрывал головой'], last: ['Терпила матча', 'У меня не чего не получается!', 'Извинись'] };
+const COMBO = { 2: 'о как', 3: 'пошла жара', 4: 'страха нет', 5: 'весь сброд собрал' };
+const VERB = { 0: ['сдул', 'уронил', 'выкинул'], self: ['сам улетел', 'сам упал', 'не удержался'] };
 
 // Пиксельные значки 11×11
 const ICO = {
-  atk: '......##.../.....####../....######./...#######./....######./...##.###../..##...#.../.##......../##........./#........../...........',
-  dodge: '...........//#..#......./.#..#....../..#..#...../...#..#..../....#..#.../...#..#..../..#..#...../.#..#....../#..#......./...........',
-  block: '###########/#####.#####/#####.#####/#####.#####/##.......##/#####.#####/#####.#####/.####.####./..###.###../...#####.../.....#.....',
-  throw: '.......###./......#####/......#####/#..#..#####/.......###./.#..#....../...#......./..#.#....../.#........./#..#......./...........',
+  atk: '...#####.../..#######../.#########./.#########./##########./####.#####./####.#####./.##.######./..#######../.........../..#######..',
+  jump: '.....#...../....###..../...#####.../..#######../.####.####./.###...###./.....#...../....###..../...#####.../..###.###../..##...##..',
+  grab: '....#.#..../..#.#.#.#../..#.#.#.#../..#.#.#.#../#.#######../##.######../.########../..#######../..######.../...#####.../...#####...',
+  tom: '.....#...../..##.#.##../...#####.../.####.####./.#########./###########/##.########/##.########/.##.######./..#######../....###....',
+  man: '....###..../...#####.../...#####.../....###..../.........../..#######../.#########./.#########./.#########./.#########./...........',
+  horn: '........#../......###../...######.#/#########.#/#########.#/#########.#/...######.#/..#...###../..##....#../...##....../...........',
   mic: '....###..../....###..../....###..../.#..###..#./.#..###..#./.#..###..#./.##.....##./..#######../.....#...../.....#...../...#####...',
   micx: '#...###..../.#..###..../..#.###..../.#.####..#./.#..#.#..#./.#..##.#.#./.##....###./..#######../.....#..#../.....#...#./...#####..#',
   chat: '...........//##########./#........#./#.##.##..#./#........#./#.#####..#./#........#./##########./..##......./..#......../...........',
@@ -49,26 +68,29 @@ export function icon(k) {
   return `<svg viewBox="0 0 11 11" shape-rendering="crispEdges" aria-hidden="true"><path d="${d}" fill="currentColor"/></svg>`;
 }
 
-// Понятное описание умения по его числам
+// Что делает супер. Урона нет, тут всё про толкание
+export const superCd = c => Math.max(8, c.sk.cd * 1.15);
 export function skillText(c) {
-  const s = c.sk, st = s.stun ? `, оглушает на ${num(s.stun)} с` : '', kb = s.kb >= 5 ? ', отбрасывает' : '';
+  const s = c.sk;
   switch (s.kind) {
-    case 'trap': return `Ставит капкан под ноги, до ${s.max} сразу. Кто наступит: урон ${s.dmg} и стоит ${num(s.stun)} с`;
-    case 'yell': return `Крик ${s.arc >= 3 ? 'вокруг себя' : 'вперёд'} на ${num(s.r)} м: урон ${s.dmg}${st}${s.slow ? `, замедляет на ${num(s.slow)} с` : ''}${kb}`;
-    case 'slam': return `Бьёт по земле вокруг на ${num(s.r)} м: урон ${s.dmg}${st}${kb}`;
-    case 'blink': return `Прыжок за спину врагу до ${num(s.rng)} м: урон ${s.dmg}${st}`;
-    case 'dash': return `Таран вперёд на ${num(s.dist)} м: урон ${s.dmg}${st}${kb}`;
-    case 'spin': return `Вертушка ${num(s.dur)} с, бьёт всех ближе ${num(s.r)} м: по ${s.dmg} за оборот`;
-    case 'shot': return s.n2 > 1 ? `Веер из ${s.n2} штук до ${num(s.rng)} м: по ${s.dmg} урона каждый${kb}` : `Пускает снаряд до ${num(s.rng)} м: урон ${s.dmg}${kb}`;
-    case 'heal': return `Лечит себя на ${s.hp}`;
-    case 'buff': return `На ${num(s.dur)} с: бег +${Math.round((s.spd - 1) * 100)}%, урон +${Math.round((s.dmg - 1) * 100)}%, получает меньше на ${Math.round((1 - s.def) * 100)}%`;
-    case 'invis': return `Невидимка на ${num(s.dur)} с. Удар из невидимости сильнее в ${num(s.dmg)} раза`;
-    case 'pull': return `Притягивает врага до ${num(s.rng)} м: урон ${s.dmg}${st}`;
+    case 'trap': return 'Кладёт капкан за спину. Кто наступит, встанет столбом: толкай';
+    case 'yell': return s.slow ? `Порча на всех вокруг: ${num(s.slow)} с еле ползут` : s.arc >= 3 ? 'Орёт на всех вокруг и сдувает к краю' : s.kb >= 5 ? 'Орёт вперёд: толпу сдувает как ветром' : 'Орёт вперёд: всех оттолкнёт и оглушит';
+    case 'slam': return 'Прыг и бах об землю: всех рядом подкинет и раскидает';
+    case 'blink': return 'Появляется у врага за спиной и сразу даёт пинка';
+    case 'dash': return 'Таран вперёд. Кого задел, тот полетел. Тормози до края';
+    case 'spin': return `Крутится ${num(s.dur)} с и расшвыривает всех рядом`;
+    case 'shot': return s.proj === 'truck' ? 'Выпускает фуру. Сносит всех на пути, не тормозит' : s.n2 > 5 ? `Веер из ${s.n2} штук: каждая подвинет` : `Веер из ${s.n2} штук: каждая хорошо толкает`;
+    case 'heal': return 'Снимает все синяки, и секунду тебя не сдвинуть';
+    case 'buff': return `${num(s.dur)} с бегает быстрее, а толкает сильнее`;
+    case 'invis': return `${num(s.dur)} с тебя не видно. Подкрадись и толкни`;
+    case 'pull': return 'Дёргает врага к себе. Лучше всего через пропасть';
   }
   return s.n;
 }
 
 const spare = c => ['Здарова', 'Иди сюда', 'РЕФ!', 'Ну всё', 'Не бухти', 'Это кто тут?', 'Кто крайний?', c.sk.n];
+// синяки: 0% белый, 60% жёлтый, 200% красный
+const dmgCol = v => (v < 60 ? `hsl(50 100% ${100 - v * 0.6}%)` : `hsl(${Math.max(0, 50 - (v - 60) * 0.42) | 0} 100% ${Math.max(58, 64 - (v - 60) * 0.05) | 0}%)`);
 
 export class UI {
   constructor(cb = {}) {
@@ -76,10 +98,15 @@ export class UI {
     this.input = null; // проставляет Input
     this.touch = document.body.classList.contains('touch');
     this.screen = 'loading'; // loading | menu | game
-    this.set = this.settings = Object.assign({ sens: 1, quality: tg.phone || matchMedia('(pointer: coarse)').matches ? 1 : 2, sfx: 0.8, voice: 1, music: 0.5, hearAll: true, micMode: 'ptt' }, LS.get('set', {}));
+    this.set = this.settings = Object.assign({ quality: tg.phone || matchMedia('(pointer: coarse)').matches ? 1 : 2, sfx: 0.8, voice: 1, music: 0.5, micMode: 'ptt', shake: true }, LS.get('set', {}));
     this.ch = clamp(LS.get('ch', 0) | 0, 0, CH.length - 1);
     this.ro = [];
+    this.sorted = [];
+    this.tot0 = new Map(); // очки до начала раунда
     this.myId = null;
+    this.ph = '';
+    this.isGhost = false;
+    this.instant = false; // удар срабатывает сразу: бросок или вырывание
     this.muted = new Set();
     this.talk = new Set();
     this.micState = 'off';
@@ -89,16 +116,21 @@ export class UI {
     this.val = new Map(); // что уже записано в DOM
     this.slots = new Map();
     this.freeSlots = [];
+    this.tms = new Set();
+    this.kn = 0; this.kt = 0;
     import('./phrases.js').then(m => { this.PHR = m.PHR; this._phr(); }, () => {});
     this._build();
   }
   // ---------- общее ----------
   get playing() { return this.screen === 'game'; }
-  get blocked() { return this.screen !== 'game' || this.open.has('pause') || this.open.has('chat') || this.open.has('hint'); }
+  get blocked() { return this.screen !== 'game' || this.open.has('pause') || this.open.has('chat'); }
   isOpen(k) { return this.open.has(k); }
   phraseList(ch) { const c = CH[ch]; return (this.PHR && this.PHR[c.k] && this.PHR[c.k].length && this.PHR[c.k]) || spare(c); }
   _w(key, v, f) { if (this.val.get(key) !== v) { this.val.set(key, v); f(v); } }
   _tx(sel, v) { this._w('t' + sel, v, x => ($(sel).textContent = x)); }
+  _fx(n) { this.cb.onFx && this.cb.onFx(n); }
+  _later(ms, f, group = 'x') { const t = { group, id: setTimeout(() => { this.tms.delete(t); f(); }, ms) }; this.tms.add(t); }
+  _cancel(group) { for (const t of this.tms) if (t.group === group) { clearTimeout(t.id); this.tms.delete(t); } }
   _show(k, on, sel = '#' + k) {
     if (on) this.open.add(k); else this.open.delete(k);
     $(sel).classList.toggle('on', on);
@@ -111,7 +143,7 @@ export class UI {
   }
   _setPt(p, ch) {
     p.dataset.ch = ch;
-    p.style.backgroundColor = `hsl(${(ch * 47) % 360} 38% 26%)`;
+    p.style.backgroundColor = `hsl(${(ch * 47) % 360} 62% 44%)`;
     const u = this.por[ch];
     p.style.backgroundImage = u ? `url(${u})` : '';
     p.textContent = u ? '' : CH[ch].n.slice(0, 3);
@@ -125,11 +157,13 @@ export class UI {
   }
   _say(b, f) { b.addEventListener('click', e => { f(e); if (this.playing && !this.open.has('pause') && e.detail) b.blur(); }); }
   _build() {
-    for (const [s, k] of [['#bmic', 'micx'], ['#bchat', 'chat'], ['#bphr', 'phr'], ['#bpause', 'gear'], ['#bset', 'gear']]) $(s + ' .ic').innerHTML = icon(k);
+    for (const [s, k] of [['#bmic', 'micx'], ['#bchat', 'chat'], ['#bphr', 'phr'], ['#bpause', 'gear'], ['#bset', 'gear'], ['#alv', 'man']]) $(s + ' .ic').innerHTML = icon(k);
     for (const b of document.querySelectorAll('#pad .ab')) b.querySelector('.ic').innerHTML = icon(b.dataset.b === 'skill' ? 'dash' : b.dataset.b);
+    $('#iav').innerHTML = icon('horn');
     // меню
     this.cells = this._grid($('#grid'), i => this.pick(i), true);
-    this.dcells = this._grid($('#dgrid'), i => this._next(i));
+    const line = $('#tick div'), ms = [...MSG].sort(() => Math.random() - 0.5).slice(0, 12);
+    for (let k = 0; k < 2; k++) for (const [n, t] of ms) { const b = el('span', '', t); b.append(el('i', '', '🔥 ' + n)); line.append(b); }
     $('#nick').value = LS.get('nick', '') || tg.name.slice(0, 16);
     $('#go').addEventListener('submit', e => {
       e.preventDefault();
@@ -137,6 +171,7 @@ export class UI {
       $('#nick').blur();
       LS.set('nick', $('#nick').value.trim() ? name : '');
       LS.set('ch', this.ch);
+      tg.haptic('heavy');
       this.cb.onPlay && this.cb.onPlay({ name, ch: this.ch });
     });
     this._say($('#bset'), () => this.pause(true));
@@ -153,13 +188,18 @@ export class UI {
     this._say($('#bphr'), () => this.phrases());
     this._say($('#top'), () => this.score(!this.open.has('score')));
     this._say($('#bpause'), () => this.pause(true));
-    this._say($('#sx'), () => { this.score(false); this.input && this.input.lock(); });
+    this._say($('#sx'), () => this.score(false));
     this._say($('#px'), () => this.pause(false));
     this._say($('#phx'), () => this.phrases(false));
     this._say($('#phm'), () => { this.phAll = !this.phAll; this._phr(); });
-    this._say($('#hgo'), () => this.closeHint());
-    $('#hint').addEventListener('click', () => this.closeHint());
-    $('#score').addEventListener('click', e => { if (e.target.id === 'score') { this.score(false); this.input && this.input.lock(); } });
+    this._say($('#pinv'), () => this._share());
+    this._say($('#pag'), () => {
+      this._show('pod', false);
+      const l = Math.ceil(this._left());
+      this.toast(l > 0 ? `Новый матч через ${l} с` : 'Ща начнём');
+      this.cb.onAgain && this.cb.onAgain();
+    });
+    $('#score').addEventListener('click', e => { if (e.target.id === 'score') this.score(false); });
     // микрофон: удерживать, а короткое нажатие в режиме «по кнопке» включает до следующего нажатия
     const m = $('#bmic');
     m.addEventListener('pointerdown', e => {
@@ -182,18 +222,16 @@ export class UI {
     // имена над головами
     for (let i = 0; i < NAMES; i++) {
       const o = el('div', 'nm');
-      o.innerHTML = '<p></p><b></b><i><s></s></i>';
-      const s = { o, p: o.children[0], n: o.children[1], h: o.querySelector('s'), vis: null, say: null, nt: null, hp: -1, vo: null };
+      o.innerHTML = '<p></p><b></b><i></i>';
+      const s = { o, p: o.children[0], n: o.children[1], h: o.children[2], vis: null, say: null, nt: null, dm: null, vo: null };
       $('#names').append(o);
       this.freeSlots.push(s);
     }
-    for (let i = 0; i < 4; i++) $('#dmg').append(el('i'));
-    this.dmgN = 0;
-    this._tick = setInterval(() => this._second(), 200);
+    this._int = setInterval(() => this._second(), 100);
     this._mic();
     this._sel(this.ch);
   }
-  setTouch(on) { this.touch = on; this._mic(); if (this.open.has('hint')) this._hintBody(); }
+  setTouch(on) { this.touch = on; this._mic(); }
   _grid(box, f, radio) {
     const cells = CH.map((c, i) => {
       const b = el('button', 'cell');
@@ -217,16 +255,21 @@ export class UI {
     return cells;
   }
   back() { // Esc: закрыть верхнее окно или открыть паузу
-    for (const [k, f] of [['hint', () => this.closeHint()], ['chat', () => this.closeChat()], ['phr', () => this.phrases(false)], ['pause', () => this.pause(false)], ['score', () => this.score(false)]]) if (this.open.has(k)) { f(); return true; }
+    for (const [k, f] of [['chat', () => this.closeChat()], ['phr', () => this.phrases(false)], ['pause', () => this.pause(false)], ['score', () => this.score(false)]]) if (this.open.has(k)) { f(); return true; }
     if (this.playing) { this.pause(true); return true; }
     return false;
+  }
+  async _share() {
+    const r = await tg.share();
+    if (r === 'copied') this.toast('Ссылка скопирована, кидай в чат');
+    if (r === 'fail') this.toast('Не вышло поделиться');
   }
 
   // ---------- загрузка и меню ----------
   loading(frac, text) {
     if (frac >= 1 && this.screen !== 'loading') return;
     $('#loading').classList.add('on');
-    $('#lbar').style.width = clamp(frac || 0, 0, 1) * 100 + '%';
+    $('#lbar').style.transform = `scaleX(${clamp(frac || 0, 0.03, 1)})`;
     if (text) $('#ltext').textContent = text;
   }
   _to(s) {
@@ -237,15 +280,28 @@ export class UI {
     document.body.classList.toggle('play', s === 'game');
     document.body.classList.toggle('inmenu', s === 'menu');
   }
+  _clear() { // убрать всё, что висит от прошлых фаз
+    for (const g of ['intro', 'res', 'pod', 'big']) this._cancel(g);
+    for (const k of ['res', 'pod', 'intro']) this._show(k, false);
+    $('#intro').className = '';
+    $('#big').className = $('#combo').className = '';
+    $('#pops').replaceChildren();
+    this.kn = 0;
+  }
   menu(o = {}) {
     if (this.screen !== 'menu') {
       const first = this.screen === 'loading';
       this._to('menu');
-      for (const k of ['pause', 'score', 'dead', 'end', 'phr', 'hint']) this._show(k, false);
+      this._clear();
+      this.ghost(false);
+      this._phase('');
+      this.rd = null;
+      this.tot0.clear();
+      for (const k of ['pause', 'score', 'phr']) this._show(k, false);
       this.closeChat();
       this.names([]);
       this.status(null);
-      if (this.input) { this.input.unlock(); this.input.reset(); }
+      if (this.input) this.input.reset();
       if (!$('#nick').value && tg.name) $('#nick').value = tg.name.slice(0, 16);
       this._sel(this.ch);
       this.cells[this.ch].scrollIntoView({ block: 'nearest' });
@@ -254,7 +310,7 @@ export class UI {
     if ('online' in o || 'players' in o) {
       const on = o.online, n = o.players | 0, e = $('#online');
       e.className = on === false ? 'off' : on == null ? 'wait' : 'ok';
-      e.textContent = on === false ? 'Сервер спит. Можно подраться с ботами' : on == null ? 'Ищу сервер...' : n ? `Онлайн: ${n}` : 'Онлайн пока никого, есть боты';
+      e.textContent = on === false ? 'Сервер спит, есть боты' : on == null ? 'Ищу сервер...' : n ? `Онлайн: ${n}` : 'Пока одни боты';
     }
   }
   nick() { return ($('#nick').value.trim() || tg.name || 'Гость').slice(0, 16); }
@@ -263,150 +319,347 @@ export class UI {
     this._sel(i);
     LS.set('ch', i);
     tg.haptic('select');
+    this._fx('click');
     this.cb.onChar && this.cb.onChar(i);
   }
   _sel(i) {
     this.ch = i;
-    const c = CH[i];
+    const c = CH[i], ws = CH.map(x => x.wt), vs = CH.map(x => x.v0), f = (v, a) => (v - Math.min(...a)) / (Math.max(...a) - Math.min(...a));
     this.cells.forEach((b, j) => { b.classList.toggle('cur', j === i); b.setAttribute('aria-checked', j === i); b.tabIndex = j === i ? 0 : -1; });
-    this.dcells.forEach((b, j) => b.classList.toggle('cur', j === i));
     if (this.pcells) this.pcells.forEach((b, j) => b.classList.toggle('cur', j === i));
     $('#in').textContent = c.n;
     $('#idt').textContent = c.d;
-    $('#ist').innerHTML = '';
-    for (const [n, v, f] of [['Здоровье', c.hp, c.hp / 180], ['Скорость', num(c.v), (c.v - 3) / 3.5], ['Удар', c.dmg, (c.dmg - 6) / 10]]) {
+    $('#ist').replaceChildren(...[['Вес', f(c.wt, ws)], ['Скорость', f(c.v0, vs)]].map(([n, v]) => {
       const r = el('div', 'sr'), u = el('u'), s = el('s');
-      s.style.width = clamp(f, 0.08, 1) * 100 + '%';
+      s.style.transform = `scaleX(${0.1 + v * 0.9})`;
       u.append(s);
-      r.append(el('span', '', n), u, el('b', '', v));
-      $('#ist').append(r);
-    }
+      r.append(el('span', '', n), u);
+      r.setAttribute('aria-label', `${n}: ${Math.round(1 + v * 9)} из 10`);
+      return r;
+    }));
     const k = $('#isk'), ic = el('span', 'ic'), d = el('p', '', skillText(c) + '. ');
     ic.innerHTML = icon(c.sk.kind);
-    d.append(el('small', '', `Откат ${num(c.sk.cd)} с`));
+    d.append(el('small', '', `Раз в ${Math.round(superCd(c))} с`));
     k.replaceChildren(ic, el('b', '', c.sk.n), d);
+    again($('#info'), 'pop');
   }
   _next(i) { // сменить бойца во время игры
     this.pick(i);
-    this._tx('#dh', `Выйдешь бойцом: ${CH[i].n}`);
-    if (!this.open.has('dead')) this.toast(`${CH[i].n}: выйдешь после смерти`);
+    this.toast(`${CH[i].n}: выйдет в следующем раунде`);
   }
 
-  // ---------- игра ----------
+  // ---------- игра: состояние ----------
   game() {
     if (this.screen === 'game') return;
     this._to('game');
-    this.alive();
+    this._clear();
+    this.ghost(false);
     $('#clog').replaceChildren();
     $('#feed').replaceChildren();
     this.phAll = false;
     this._phr();
-    const k = this.touch ? 'hintT' : 'hintP';
-    if (!LS.get(k, 0)) { LS.set(k, 1); this._hintBody(); this._show('hint', true); $('#hgo').focus({ preventScroll: true }); } else if (this.input) this.input.lock();
+    this.hud(null);
   }
-  _hintBody() {
-    const rows = this.touch
-      ? [['Левый палец', 'ходить, до упора: бегом'], ['Правый палец', 'крутить камеру'], ['icon:atk', 'удар серией, держать: тяжёлый'], ['icon:' + CH[this.ch].sk.kind, 'умение: ' + CH[this.ch].sk.n], ['icon:dodge', 'рывок от удара'], ['icon:block', 'держать блок'], ['icon:throw', 'бросок издалека'], ['icon:mic', 'голос: держать или нажать']]
-      : [['WASD', 'ходить, Shift: бегом'], ['Мышь', 'крутить камеру'], ['ЛКМ', 'удар серией, держать: тяжёлый'], ['ПКМ', 'держать блок'], ['Пробел', 'рывок от удара'], ['E', 'умение: ' + CH[this.ch].sk.n], ['F', 'бросок издалека'], ['V', 'держать и говорить голосом'], ['T, 1-8', 'фразы бойца'], ['Enter', 'чат'], ['Tab', 'счёт'], ['Esc', 'пауза и настройки']];
-    $('#hbody').replaceChildren(...rows.map(([a, b]) => {
-      const r = el('p'), x = el('b');
-      if (a.startsWith('icon:')) x.innerHTML = icon(a.slice(5)); else x.textContent = a;
-      r.append(x, el('span', '', b));
-      return r;
-    }));
-  }
-  closeHint() {
-    if (!this.open.has('hint')) return false;
-    this._show('hint', false);
-    if (this.input) this.input.lock();
-    return true;
-  }
-  lockHint(on) { $('#lockh').classList.toggle('on', !!on && !this.open.has('score') && !this.open.has('phr') && !this.open.has('dead') && !this.open.has('end')); }
   status(t) { const s = $('#status'); s.classList.toggle('on', !!t); if (t) s.textContent = t; }
+  _phase(p) {
+    if (this.ph === p) return;
+    for (const k of ['intro', 'play', 'result', 'podium']) document.body.classList.toggle('p-' + k, k === p);
+    this.ph = p;
+  }
+  // ph из снимка: phase(фаза, осталось, раунд, всего) или phase([...])
+  phase(...a) {
+    if (Array.isArray(a[0])) a = a[0];
+    if (!a || !a[0]) return;
+    const [p, left, n, of] = a, was = this.ph;
+    this.rd = { left, n, of: of || ROUNDS, at: now() };
+    this._phase(p);
+    if (was !== p) {
+      if (p === 'play' && this.open.has('intro') && !this.gone) this.go();
+      if (p !== 'result') this._show('res', false);
+      if (p !== 'podium') this._show('pod', false);
+      if (p === 'intro' || p === 'podium') this.ghost(false);
+      this._second();
+    }
+  }
+  // 10 раз в секунду: {left, alive, total, hud}
+  tick(o) {
+    if (o.left != null && this.rd) { this.rd.left = o.left; this.rd.at = now(); }
+    if (o.alive != null) this._alive(o.alive, o.total);
+    if ('hud' in o) this.hud(o.hud);
+  }
+  _alive(n, all) {
+    this._w('alv', `${n}/${all}`, v => { $('#alv b').textContent = v; $('#alv').setAttribute('aria-label', 'Живых: ' + v); again($('#alv'), 'bump'); });
+  }
+  _left() { return this.rd ? Math.max(0, this.rd.left - (now() - this.rd.at) / 1000) : 0; }
   setRoster(ro, myId) {
     this.ro = ro || [];
     if (myId != null) this.myId = myId;
-    const s = this.sorted = [...this.ro].sort((a, b) => b.k - a.k || a.d - b.d);
-    const t = $('#t3'), top = s.slice(0, 3), me = s.findIndex(r => r.id === this.myId);
-    if (me > 2) top[2] = s[me];
-    t.replaceChildren(...top.map(r => {
-      const e = el('span', r.id === this.myId ? 'my' : '');
-      e.append(el('i', '', s.indexOf(r) + 1), el('em', '', r.n), el('b', '', r.k));
-      return e;
-    }));
+    this.sorted = [...this.ro].sort((a, b) => b.k - a.k || (b.sc || 0) - (a.sc || 0));
+    if (this.ph !== 'result' && this.ph !== 'podium') for (const r of this.ro) if (!this.tot0.has(r.id)) this.tot0.set(r.id, r.k);
+    this._alive(this.ro.filter(r => !r.o).length, this.ro.length);
     if (this.open.has('score')) this._score();
   }
+  // o: {ch, dmg, cd, cdMax, tom, carry, item, held}
   me(o) {
     if (o.ch != null) this._w('mch', o.ch, c => {
       this._setPt($('#mpt'), c);
       const b = $('#pad [data-b=skill]');
       b.querySelector('.ic').innerHTML = icon(CH[c].sk.kind);
-      b.setAttribute('aria-label', 'Умение: ' + CH[c].sk.n);
+      b.setAttribute('aria-label', 'Супер: ' + CH[c].sk.n);
       this.gch = c;
       this.phAll = false;
       this._phr();
     });
-    if (o.hp != null) {
-      const f = clamp(o.hp / (o.maxHp || 100), 0, 1);
-      this._w('hp', Math.round(f * 200), v => ($('#mhp').style.transform = `scaleX(${v / 200})`));
-      this._tx('#mhpn', String(Math.max(0, Math.ceil(o.hp))));
-      this._w('low', f > 0 && f < 0.3, v => document.body.classList.toggle('lowhp', v));
-    }
-    if (o.stam != null) {
-      this._w('st', Math.round(clamp(o.stam, 0, 100)), v => ($('#mst').style.transform = `scaleX(${v / 100})`));
-      this._w('nost', o.stam < 22, v => $('#me').classList.toggle('tired', v));
-    }
-    this._cd('skill', o.cd, o.cdMax);
-    this._cd('throw', o.thr, o.thrMax);
+    if (o.dmg != null) this._w('dmg', Math.round(o.dmg), v => {
+      const e = $('#mdm'), up = v > (this._dm || 0);
+      this._dm = v;
+      e.textContent = v + '%';
+      e.style.color = dmgCol(v);
+      $('#me').classList.toggle('hot', v >= 100);
+      if (up) again($('#me'), 'hit');
+    });
+    this._cd('skill', o.cd, o.cdMax || superCd(CH[this.gch != null ? this.gch : this.ch]));
+    this._cd('tom', o.tom, 1.6);
+    const full = !!(o.carry || o.item), held = !!o.held;
+    this.instant = full || held;
+    this._w('full', full, v => { $('#pad [data-b=atk] em').textContent = v ? 'Бросок' : 'Удар'; $('#pad [data-b=atk]').classList.toggle('lit', v); });
+    this._w('held', held, v => { const e = $('#esc'); e.textContent = this.touch ? 'Тебя схватили! Долби кнопки' : 'Тебя схватили! Долби пробел'; e.classList.toggle('on', v); });
   }
   _cd(k, v, max) {
     if (v == null) return;
-    this.cdm = this.cdm || {};
-    const m = max || (this.cdm[k] = v > 0 ? Math.max(this.cdm[k] || 0, v) : 0) || 1;
     const b = (this.cde = this.cde || {})[k] || (this.cde[k] = $(`#pad [data-b=${k}]`));
-    this._w('cd' + k, Math.round(clamp(v / m, 0, 1) * 72), p => {
+    this._w('cd' + k, Math.round(clamp(v / max, 0, 1) * 72), p => {
       const was = b.classList.contains('cd');
       b.classList.toggle('cd', p > 0);
       b.firstChild.style.setProperty('--p', p * 5 + 'deg');
-      if (was && !p) { b.classList.remove('rdy'); void b.offsetWidth; b.classList.add('rdy'); }
+      if (was && !p) { again(b, 'rdy'); if (k === 'skill') this._fx('ready'); }
     });
-    this._w('cn' + k, v > 0 ? String(Math.ceil(v)) : '', t => (b.querySelector('s').textContent = t));
-  }
-  round(o) {
-    if (!o) return;
-    this.rd = { ...this.rd, ...o, at: performance.now() };
-    if (!o.brk && this.open.has('end')) { this._show('end', false); if (this.input) this.input.lock(); }
-    this._second();
+    this._w('cn' + k, v > 0 && k !== 'tom' ? String(Math.ceil(v)) : '', t => (b.querySelector('s').textContent = t));
   }
   _second() {
-    if (this.rd) {
-      const l = Math.max(0, Math.ceil(this.rd.left - (performance.now() - this.rd.at) / 1000)), brk = !!this.rd.brk;
-      this._tx('#clk', `${(l / 60) | 0}:${String(l % 60).padStart(2, '0')}`);
-      this._w('hot', !brk && l <= 30, v => $('#clk').classList.toggle('hot', v));
-      if (this.open.has('end')) this._tx('#ecd', brk ? `Новый раунд через ${l}` : 'Сейчас начнём');
+    if (this.rd && this.playing) {
+      const f = this._left(), l = Math.ceil(f);
+      this._tx('#clk', this.ph === 'podium' ? 'ФИНАЛ' : `${(l / 60) | 0}:${String(l % 60).padStart(2, '0')}`);
+      this._tx('#rnd', this.rd.n ? `раунд ${this.rd.n} из ${this.rd.of}` : '');
+      this._w('hot', this.ph === 'play' && l <= 10, v => $('#clk').classList.toggle('hot', v));
+      if (this.open.has('intro') && !this.gone) this._w('icnt', l > 0 && l <= 3 ? l : 0, v => {
+        const e = $('#icnt');
+        e.textContent = v || '';
+        if (v) { again(e, 'tk'); this._fx('tick'); tg.haptic('light'); }
+        if (v === 1) $('#intro').classList.add('bye');
+      });
+      if (this.open.has('pod')) this._tx('#pcd', l > 0 ? `Новый матч через ${l}` : 'Ща начнём');
     }
-    if (this.deadAt) {
-      const t = Math.ceil((this.deadAt - performance.now()) / 1000);
-      this._tx('#dcd', t > 0 ? `Возвращаешься через ${t}` : 'Выходишь...');
-    }
-    const now = performance.now();
-    for (const box of ['#feed', '#clog']) for (const l of $(box).children) if (l.till && now > l.till) { l.classList.add('old'); if (box === '#feed' && now > l.till + 500) l.remove(); }
+    const t = now();
+    if (this.tomT) { this._cd('tom', Math.max(0, this.tomT - t) / 1000, 1.6); if (t > this.tomT) this.tomT = 0; }
+    for (const box of ['#feed', '#clog']) for (const l of $(box).children) if (l.till && t > l.till) { l.classList.add('old'); if (box === '#feed' && t > l.till + 400) l.remove(); }
   }
-  feed(a, v) {
-    const l = el('div', 'fl'), box = $('#feed'), nm = r => el('b', r.id === this.myId ? 'my' : '', r.n), k = el('span', 'ic');
-    k.innerHTML = icon('skull');
-    if (a && v && a.id !== v.id) l.append(nm(a));
-    l.append(k);
-    if (v) l.append(nm(v));
-    l.till = performance.now() + 5500;
+  net(ms) {
+    this._tx('#ping', ms > 180 ? 'связь ' + Math.round(ms) + ' мс' : '');
+  }
+
+  // ---------- карточка режима ----------
+  // msg = событие mode: {title, likes, rule, n, of}. left: сколько секунд до начала
+  intro(msg, left = 5) {
+    this._clear();
+    this.ghost(false);
+    this.hud(null);
+    this.score(false);
+    $('#feed').replaceChildren();
+    this.rd = { left, n: msg.n, of: msg.of || ROUNDS, at: now() };
+    this._phase('intro');
+    this.tot0.clear();
+    if (msg.n > 1) for (const r of this.ro) this.tot0.set(r.id, r.k);
+    this.gone = false;
+    this.mt = msg.time || 0;
+    this.val.delete('icnt');
+    $('#irn').textContent = msg.n >= (msg.of || ROUNDS) ? 'Последний раунд' : `Раунд ${msg.n} из ${msg.of || ROUNDS}`;
+    const t = String(msg.title || ''), n = t.length;
+    $('#ittl').textContent = t;
+    $('#ittl').className = n < 16 ? 'xl' : n < 34 ? 'l' : n < 70 ? 'm' : 's';
+    $('#irule').textContent = msg.rule || '';
+    $('#irule').className = String(msg.rule || '').length > 38 ? 'm' : '';
+    const lk = msg.likes | 0, le = $('#ilk');
+    $('#irea').hidden = !lk;
+    le.textContent = 0;
+    $('#icnt').textContent = '';
+    for (const f of document.querySelectorAll('.fire')) f.remove();
+    this._show('intro', true);
+    this._later(260, () => { this._fx('slam'); tg.haptic('heavy'); }, 'intro');
+    for (let i = 1; i <= lk; i++) this._later(520 + (i * 700) / lk, () => {
+      le.textContent = i;
+      again($('#irea span'), 'bump');
+      const f = el('i', 'fire', '🔥');
+      f.style.setProperty('--dx', (Math.random() * 120 - 60 | 0) + 'px');
+      f.style.setProperty('--ro', (Math.random() * 60 - 30 | 0) + 'deg');
+      $('#irea').append(f);
+      this._fx('like');
+    }, 'intro');
+    this._later(900, () => { this._fx('rule'); tg.haptic('medium'); }, 'intro');
+    this._second();
+  }
+  // событие go: «ВОЗНЯ!»
+  go() {
+    if (this.gone) return;
+    this.gone = true;
+    if (this.rd && this.mt) this.rd = { ...this.rd, left: this.mt, at: now() };
+    this._phase('play');
+    this._cancel('intro');
+    $('#intro').classList.add('bye');
+    const e = $('#icnt');
+    e.textContent = 'ВОЗНЯ!';
+    again(e, 'tk');
+    e.classList.add('gg');
+    this._fx('go');
+    tg.haptic('heavy');
+    this._later(750, () => { this._show('intro', false); e.classList.remove('gg'); $('#intro').className = ''; }, 'intro');
+  }
+
+  // ---------- по ходу боя ----------
+  // строка режима по центру сверху: {text, big, bar 0..1, color} или null
+  hud(o) {
+    const m = $('#mh');
+    this._w('hon', !!o, v => m.classList.toggle('on', v));
+    if (!o) return;
+    this._tx('#mht', o.text || '');
+    this._w('hlg', String(o.text || '').length + String(typeof o.big === 'boolean' ? '' : o.big ?? '').length > 34, v => m.classList.toggle('lg', v));
+    this._w('hbig', typeof o.big === 'string' || typeof o.big === 'number' ? String(o.big) : '', v => { const b = $('#mhb'); b.textContent = v; b.hidden = !v; again(b, 'bump'); });
+    this._w('hcol', o.color || '#ffe14a', v => m.style.setProperty('--c', v));
+    this._w('hbar', o.bar == null ? -1 : Math.round(clamp(o.bar, 0, 1) * 200), v => { $('#mhl').hidden = v < 0; $('#mhl i').style.transform = `scaleX(${Math.max(0, v) / 200})`; });
+  }
+  // событие txt: big = огромная надпись, иначе плашка
+  txt(m, big = 0) {
+    const e = $('#big'), n = String(m).length;
+    this._cancel('big');
+    e.textContent = m;
+    e.className = '';
+    void e.offsetWidth;
+    e.className = 'on ' + (big ? 'b' : 's') + (n > 26 ? ' lng' : n > 13 ? ' mid' : '');
+    this._later(big ? 1700 : 2300, () => (e.className = ''), 'big');
+  }
+  // надпись в точке экрана: «БАМ!», «+1»
+  pop(t, x, y, color = '#ffe14a') {
+    const box = $('#pops'), e = el('i', '', t);
+    e.style.left = clamp(x, 40, innerWidth - 40) + 'px';
+    e.style.top = clamp(y, 40, innerHeight - 40) + 'px';
+    e.style.color = color;
+    e.style.setProperty('--ro', (Math.random() * 24 - 12 | 0) + 'deg');
+    box.append(e);
+    while (box.children.length > 14) box.firstChild.remove();
+    setTimeout(() => e.remove(), 800);
+  }
+  // t: число подряд или готовая надпись
+  combo(t, sub = '') {
+    if (typeof t === 'number') t = `${COMBO[clamp(t - 1, 2, 5)]} x${t}`;
+    const c = $('#combo');
+    c.replaceChildren(el('b', '', t), el('small', '', sub));
+    c.className = '';
+    void c.offsetWidth;
+    c.className = 'on';
+  }
+  // a кто (или null), v кого: записи ростера; why глагол для вылета без обидчика
+  feed(a, v, why) {
+    if (!v) return;
+    const l = el('div', 'fl'), box = $('#feed'), nm = r => el('b', r.id === this.myId ? 'my' : '', r.n), by = a && a.id !== v.id;
+    if (by) l.append(nm(a), el('i', '', pick(VERB[0])), nm(v));
+    else l.append(nm(v), el('i', '', why === 'left' ? 'ушёл домой' : why || pick(VERB.self)));
+    if (v.id === this.myId) l.classList.add('bad'); else if (by && a.id === this.myId) l.classList.add('good');
+    l.till = now() + 4500;
     box.append(l);
     while (box.children.length > 4) box.firstChild.remove();
+    if (by && a.id === this.myId) {
+      const t = now();
+      this.kn = t - this.kt < 7000 ? this.kn + 1 : 1;
+      this.kt = t;
+      this.combo(this.kn < 2 ? 'Вынес!' : `${COMBO[Math.min(5, this.kn)]}, минус ${this.kn}`, v.n);
+      tg.haptic('success');
+    }
   }
+  // o: строка (зашёл посреди раунда) или {late:true}
+  ghost(on, o) {
+    on = !!on;
+    if (on === this.isGhost) return;
+    this.isGhost = on;
+    document.body.classList.toggle('ghost', on);
+    const g = $('#gho');
+    g.className = '';
+    if (!on) return;
+    this.instant = false;
+    this.phrases(false);
+    g.children[0].textContent = o ? 'Раунд уже идёт' : 'Ты теперь хейтер';
+    g.children[1].textContent = o ? 'Пока кидай помидоры, скоро зайдёшь' : 'Кидай помидоры!';
+    void g.offsetWidth;
+    g.className = 'on';
+    $('#pad [data-b=tom] kbd').textContent = 'ЛКМ, пробел';
+    if (this.input) this.input.reset();
+  }
+
+  // помидор ушёл: откат рисуем сами
+  threw() { this.tomT = now() + 1600; this._second(); }
+
+  // ---------- итоги ----------
+  // rows: как в событии result [[id, очки, место]] или [{id,n,ch,pts,place,tot}], say сообщение на память
+  result(rows, myId, say) {
+    if (myId != null) this.myId = myId;
+    this._clear();
+    this.score(false);
+    this.phrases(false);
+    this._phase('result');
+    const by = new Map(this.ro.map(r => [r.id, r]));
+    let L = (rows || []).map(r => {
+      if (!Array.isArray(r)) return { pts: 0, ...r, was: (r.tot || 0) - (r.pts || 0) };
+      const x = by.get(r[0]);
+      if (!x) return null;
+      const was = this.tot0.has(r[0]) ? this.tot0.get(r[0]) : Math.max(0, x.k - r[1]);
+      return { id: r[0], n: x.n, ch: x.ch, pts: r[1], place: r[2], was, tot: was + r[1] };
+    }).filter(Boolean).sort((a, b) => a.place - b.place || b.tot - a.tot);
+    const mine = L.find(r => r.id === this.myId), land = innerWidth > innerHeight, max = land ? (innerHeight < 500 ? 8 : 12) : clamp(Math.floor((innerHeight - 250) / 46), 5, 12);
+    if (L.length > max) { L = L.slice(0, max); if (mine && !L.includes(mine)) L[max - 1] = mine; }
+    $('#rh').textContent = !mine ? 'Итог раунда' : mine.place === 1 ? 'ТЫ ПЕРВЫЙ!' : `Ты ${mine.place}-й`;
+    $('#res').classList.toggle('win1', !!mine && mine.place === 1);
+    $('#rrows').className = L.length > 6 ? 'two' : '';
+    $('#rrows').replaceChildren(...L.map((r, i) => {
+      const w = el('div', 'rr' + (r.id === this.myId ? ' my' : '') + (r.place === 1 ? ' one' : '')), s = el('strong', '', r.was), p = el('em', '', r.pts ? '+' + r.pts : '');
+      w.style.setProperty('--i', i);
+      w.append(el('i', '', r.place), this._pt(r.ch), el('b', '', r.n), p, s);
+      for (let k = 1; k <= r.pts; k++) this._later(900 + i * 70 + k * 130, () => { s.textContent = r.was + k; again(s, 'bump'); if (r.id === this.myId) { this._fx('point'); tg.haptic('light'); } }, 'res');
+      return w;
+    }));
+    const m = say ? [likes(say), say] : pick(MSG), b = $('#rmem');
+    b.replaceChildren(el('small', '', 'Чат на память'), el('p', '', m[1]));
+    if (m[0]) b.append(el('i', '', '🔥 ' + m[0]));
+    this._show('res', true);
+  }
+  // top: [{id,n,ch,k,t?}], t = свой титул, иначе подберём
+  podium(top = [], myId) {
+    if (myId != null) this.myId = myId;
+    this._clear();
+    this.score(false);
+    this.phrases(false);
+    this.ghost(false);
+    this._phase('podium');
+    const last = this.ro.length || top.length, title = (r, i) => { const a = i < 3 ? TITLES[i + 1] : i >= last - 1 ? TITLES.last : TITLES.mid; return r.t || a[(r.id * 7 + r.k) % a.length]; };
+    $('#p3').replaceChildren(...[1, 0, 2].filter(i => top[i]).map(i => {
+      const r = top[i], d = el('div', 'pl p' + (i + 1));
+      d.append(el('q', '', title(r, i)), this._pt(r.ch, 'xl'), el('b', r.id === this.myId ? 'my' : '', r.n), el('u', '', i + 1), el('small', '', `${r.k} ${pl(r.k, 'очко', 'очка', 'очков')}`));
+      return d;
+    }));
+    let i = top.findIndex(r => r.id === this.myId), me = top[i];
+    if (i < 0) { i = this.sorted.findIndex(r => r.id === this.myId); me = this.sorted[i]; }
+    $('#pme').textContent = !me || i < 0 ? '' : i === 0 ? 'Это ты. Поздравляем, фиксирую' : i < 3 ? 'Ты в тройке. Обещал зделал' : `Ты ${i + 1}-й: «${title(me, i)}», ${me.k} ${pl(me.k, 'очко', 'очка', 'очков')}`;
+    $('#conf').replaceChildren(...Array.from({ length: 26 }, (_, j) => { const c = el('i'); c.style.cssText = `left:${(j * 37) % 100}%;background:${['#ffe14a', '#ff3f6e', '#3be0ff', '#7dff8a'][j % 4]};animation-delay:${-(j * 0.37) % 3.4}s;animation-duration:${2.6 + (j % 5) * 0.4}s`; return c; }));
+    this._show('pod', true);
+    this._fx('podium');
+    tg.haptic('success');
+    this._second();
+  }
+
+  // ---------- чат-лента, плашки, имена ----------
   chat(name, m, color) {
     const l = el('div', 'cl'), box = $('#clog');
     if (name) { const b = el('b', '', name + ': '); if (color) b.style.color = color; l.append(b); }
     l.append(m);
-    l.till = performance.now() + 12000;
+    l.till = now() + 9000;
     box.append(l);
     while (box.children.length > 30) box.firstChild.remove();
     box.scrollTop = 1e6;
@@ -418,73 +671,22 @@ export class UI {
     clearTimeout(this._tt);
     this._tt = setTimeout(() => t.classList.remove('on'), 2600);
   }
-  damage(a) { // 0 спереди, π/2 справа, π сзади
-    const i = $('#dmg').children[this.dmgN++ % 4];
-    i.style.transform = `rotate(${a}rad)`;
-    i.className = '';
-    void i.offsetWidth;
-    i.className = 'on';
-  }
-  dmg(n) { // цифра урона, который нанёс я
-    const e = el('div', 'dn', n);
-    e.style.marginLeft = ((Math.random() * 60) | 0) - 30 + 'px';
-    $('#names').append(e);
-    setTimeout(() => e.remove(), 700);
-  }
-  death({ killer, phrase, t } = {}) {
-    const k = $('#dk'), self = !killer || killer.id === this.myId;
-    k.replaceChildren();
-    if (self) k.append(el('p', '', 'Сам справился'));
-    else {
-      const d = el('div');
-      d.append(el('span', '', killer.n), el('small', '', CH[killer.ch].n + (killer.b ? ', бот' : '')));
-      if (phrase) d.append(el('q', '', phrase));
-      k.append(this._pt(killer.ch, 'xl'), d);
-    }
-    this.deadAt = performance.now() + (t == null ? RESPAWN : t) * 1000;
-    this._tx('#dh', 'Сменить бойца');
-    this.phrases(false);
-    this._show('dead', true);
-    this.dcells[this.ch].scrollIntoView({ block: 'nearest', inline: 'center' });
-    if (this.input) this.input.unlock();
-    this._second();
-  }
-  alive() {
-    if (!this.open.has('dead')) return;
-    this.deadAt = 0;
-    this._show('dead', false);
-    if (this.input && !this.blocked && !this.open.has('end') && !this.open.has('score')) this.input.lock();
-  }
-  endRound(top, myId = this.myId) {
-    const p = $('#pod'), sk = ['Главный по лесу', 'Почти', 'Тоже дрался'];
-    p.replaceChildren(...[1, 0, 2].filter(i => top[i]).map(i => {
-      const r = top[i], d = el('div', 'pl p' + (i + 1));
-      d.append(this._pt(r.ch, 'xl'), el('b', r.id === myId ? 'my' : '', r.n), el('small', '', sk[i]), el('u', '', i + 1), el('span', '', 'убийств: ' + r.k));
-      return d;
-    }));
-    const s = this.sorted || [], i = s.findIndex(r => r.id === myId), n = top.findIndex(r => r.id === myId);
-    $('#eme').textContent = n === 0 ? 'Ты первый. РЕФ заслужен' : i >= 0 ? `Твоё место: ${(n >= 0 ? n : i) + 1} из ${s.length}, убийств: ${s[i].k}` : '';
-    this.score(false);
-    this.phrases(false);
-    this._show('end', true);
-    this._second();
-    if (this.input) this.input.unlock();
-  }
+  // list: [{id, n, x, y, dmg, vis (true|false|0..1), say, voice, me}], x,y пиксели экрана над головой
   names(list) {
     const seen = this._seen || (this._seen = new Set());
     seen.clear();
     for (const o of list) {
-      if (o.me && !o.say || o.vis === false || o.vis === 0) continue;
+      if (o.vis === false || o.vis === 0) continue;
       let s = this.slots.get(o.id);
       if (!s) { if (!(s = this.freeSlots.pop())) continue; this.slots.set(o.id, s); }
       seen.add(o.id);
       const op = typeof o.vis === 'number' ? o.vis : 1;
       if (s.vis !== op) { s.vis = op; s.o.style.opacity = op; s.o.style.visibility = 'visible'; }
       s.o.style.transform = `translate3d(${o.x | 0}px,${o.y | 0}px,0) translate(-50%,-100%)`;
-      const n = o.me ? '' : o.n;
-      if (s.nt !== n) { s.nt = n; s.n.textContent = n; s.o.classList.toggle('me', !!o.me); }
-      const h = Math.round(clamp(o.hp / (o.maxHp || 100), 0, 1) * 50);
-      if (s.hp !== h) { s.hp = h; s.h.style.transform = `scaleX(${h / 50})`; }
+      const n = o.me ? 'ТЫ' : o.n;
+      if (s.nt !== n || s.mine !== !!o.me) { s.nt = n; s.mine = !!o.me; s.n.textContent = n; s.o.classList.toggle('me', !!o.me); }
+      const h = Math.round(o.dmg || 0);
+      if (s.dm !== h) { s.dm = h; s.h.textContent = h ? h + '%' : ''; s.h.style.color = dmgCol(h); }
       const y = o.say || '';
       if (s.say !== y) { s.say = y; s.p.textContent = y; s.p.className = y ? 'on' : ''; s.o.classList.toggle('top', !!y); }
       const vo = !!o.voice || this.talk.has(o.id);
@@ -502,32 +704,29 @@ export class UI {
     const n = this.ro.filter(r => this.talk.has(r.id) && r.id !== this.myId).map(r => r.n);
     this._tx('#spk', n.length ? 'Говорит: ' + n.slice(0, 3).join(', ') : '');
   }
-  net(ms) {
-    this._tx('#ping', ms > 0 ? Math.round(ms) + ' мс' : '');
-    this._w('bad', ms > 180, v => $('#ping').classList.toggle('bad', v));
-  }
 
   // ---------- микрофон ----------
   // cb.onMic: 'on' попросить доступ и включить, 'off' выключить, 'down' и 'up' говорить по кнопке
   mic(state) {
-    if (state === 'unsupported') { this.toast('Тут голос не работает. Открой игру в другом браузере'); state = 'off'; }
+    if (state === 'unsupported' && this.micState !== state) this.toast('Тут голос не работает. Открой игру в другом браузере');
     if (state === 'denied' && this.micState !== 'denied') this.toast('Микрофон запрещён. Разреши его в настройках приложения');
     this.micState = state;
-    if (state === 'off' || state === 'denied') this._ptt = this._latch = false;
+    if (/off|denied|unsupported/.test(state)) this._ptt = this._latch = false;
     this._mic();
   }
   _mic() {
     const s = this.micState, open = this.set.micMode === 'open', b = $('#bmic');
     const live = s === 'live' || this._ptt, pc = !this.touch;
-    b.className = 'ib ' + (s === 'denied' ? 'denied' : live ? 'live' : s);
-    this._w('mici', s === 'off' || s === 'denied' ? 'micx' : 'mic', k => (b.querySelector('.ic').innerHTML = icon(k)));
-    const t = s === 'denied' ? 'запрет' : s === 'off' ? 'голос' : live ? 'в эфире' : open ? 'слушаю' : pc ? 'держи V' : 'держи';
+    b.className = 'ib ' + (s === 'denied' || s === 'unsupported' ? 'denied' : live ? 'live' : s);
+    this._w('mici', /off|denied|unsupported/.test(s) ? 'micx' : 'mic', k => (b.querySelector('.ic').innerHTML = icon(k)));
+    const t = s === 'denied' ? 'запрет' : s === 'unsupported' ? 'нет' : s === 'off' ? 'голос' : live ? 'в эфире' : open ? 'слушаю' : pc ? 'держи V' : 'держи';
     b.querySelector('em').textContent = t;
-    b.setAttribute('aria-label', { off: 'Голос выключен. Включить микрофон', denied: 'Микрофон запрещён. Попробовать ещё раз', live: 'Тебя слышно' }[live ? 'live' : s] || (open ? 'Микрофон включён. Выключить' : 'Держать, чтобы говорить'));
+    b.setAttribute('aria-label', { off: 'Голос выключен. Включить микрофон', denied: 'Микрофон запрещён. Попробовать ещё раз', unsupported: 'Голос тут не работает', live: 'Тебя слышно' }[live ? 'live' : s] || (open ? 'Микрофон включён. Выключить' : 'Держать, чтобы говорить'));
     if (this.open.has('pause')) this._micRow();
   }
   micDown() {
     const s = this.micState, on = m => this.cb.onMic && this.cb.onMic(m);
+    if (s === 'unsupported') return this.toast('Тут голос не работает. Открой игру в другом браузере');
     if (s === 'off' || s === 'denied') { on('on'); if (this.set.micMode === 'ptt') this.toast(this.touch ? 'Держи кнопку и говори' : 'Держи V и говори'); return; }
     if (this.set.micMode === 'open') return on('off');
     if (this._ptt) return;
@@ -559,10 +758,10 @@ export class UI {
   }
   phrases(on = !this.open.has('phr')) {
     if (on === this.open.has('phr')) return;
+    if (on && !this.playing) return;
     if (on) this.phAll = false;
     this._show('phr', on);
     if (on) this._phr();
-    if (this.input) on ? this.input.unlock() : this.playing && !this.open.has('dead') && !this.open.has('end') && !this.blocked && this.input.lock();
   }
   _phr() {
     const c = this.gch != null ? this.gch : this.ch, all = this.phraseList(c), l = this.phAll ? all : all.slice(0, 8), box = $('#phl');
@@ -591,18 +790,18 @@ export class UI {
   // ---------- счёт ----------
   score(on) {
     if (on === this.open.has('score')) return;
-    if (on) { this.phrases(false); this._score(); if (this.input) this.input.unlock(); }
+    if (on) { this.phrases(false); this._score(); }
     this._show('score', on);
   }
   _score() {
     const box = $('#stab'), h = el('div', 'rw hd');
-    h.append(el('i', '', '#'), el('span'), el('b', '', 'Боец'), el('em', '', 'Уб.'), el('em', '', 'См.'), el('span', '', ''));
+    h.append(el('i', '', '#'), el('span'), el('b', '', 'Боец'), el('em', '', 'Очки'), el('span'));
     const top = box.scrollTop;
     box.classList.add('sc');
-    box.replaceChildren(h, ...(this.sorted || []).map((r, i) => {
-      const w = el('div', 'rw' + (r.id === this.myId ? ' my' : '')), n = el('b', '', r.n), off = this.muted.has(r.id);
-      n.append(el('small', '', CH[r.ch].n + (r.b ? ', бот' : '') + (r.s > 2 ? `, серия ${r.s}` : '')));
-      w.append(el('i', '', i + 1), this._pt(r.ch), n, el('em', '', r.k), el('em', '', r.d));
+    box.replaceChildren(h, ...this.sorted.map((r, i) => {
+      const w = el('div', 'rw' + (r.id === this.myId ? ' my' : '') + (r.o ? ' out' : '')), n = el('b', '', r.n), off = this.muted.has(r.id);
+      n.append(el('small', '', CH[r.ch].n + (r.o ? ', кидает помидоры' : '')));
+      w.append(el('i', '', i + 1), this._pt(r.ch), n, el('em', '', r.k));
       if (!r.b && r.id !== this.myId) {
         const b = el('button', 'ib' + (off ? ' off' : ''));
         b.innerHTML = icon(off ? 'sndx' : 'snd');
@@ -628,9 +827,10 @@ export class UI {
     if (on) {
       this.phrases(false);
       this.score(false);
-      if (this.input) { this.input.unlock(); this.input.reset(); }
+      this.closeChat();
+      if (this.input) this.input.reset();
       this._pause();
-    } else if (this.playing && this.input && !this.open.has('dead') && !this.open.has('end')) this.input.lock();
+    }
   }
   _setv(k, v) {
     this.set[k] = v;
@@ -638,15 +838,26 @@ export class UI {
     if (k === 'micMode') { this.micUp(); this._mic(); }
     this.cb.onSetting && this.cb.onSetting(k, v);
   }
-  _pause() {
+  _pause(help) {
     const g = this.playing, box = $('#pbody'), S = this.set, row = (n, ...x) => { const r = el('div', 'st'); r.append(el('span', '', n), ...x); return r; };
-    $('#ptt').textContent = g ? 'ПАУЗА' : 'НАСТРОЙКИ';
-    const rng = (n, k, a, b, st, f) => {
-      const i = el('input'), v = el('b', '', f(S[k]));
-      Object.assign(i, { type: 'range', min: a, max: b, step: st });
+    $('#ptt').textContent = help ? 'УПРАВЛЕНИЕ' : g ? 'ПАУЗА' : 'НАСТРОЙКИ';
+    const f = $('#pfoot'), bt = (t, c, fn) => { const b = el('button', c, t); b.type = 'button'; b.addEventListener('click', fn); return b; };
+    box.className = 'pb sc';
+    this.mrow = this.pcells = null;
+    if (help) {
+      const L = this.touch
+        ? [['Левый палец', 'бегать'], ['Удар', 'толкать, держать: сильный толчок'], ['Прыжок', 'второй раз в воздухе: нырок'], ['Хватай', 'взять бойца или вещь'], ['Бросок', 'кнопка удара, когда кого-то держишь'], ['Супер', CH[this.ch].sk.n], ['Схватили?', 'долби кнопки, вырвешься']]
+        : [['WASD, стрелки', 'бегать'], ['ЛКМ или J', 'толкать, держать: сильный толчок'], ['ПКМ или L', 'сразу сильный толчок'], ['Пробел', 'прыжок, второй раз в воздухе: нырок'], ['E или K', 'взять бойца или вещь, ещё раз: бросить'], ['Q или U', 'супер: ' + CH[this.ch].sk.n], ['V', 'держать и говорить голосом'], ['T, 1-8', 'фразы бойца'], ['Enter', 'чат'], ['Tab', 'счёт']];
+      box.replaceChildren(...L.map(([a, b]) => { const r = el('p', 'hr'); r.append(el('b', '', a), el('span', '', b)); return r; }));
+      f.replaceChildren(bt('Назад', 'big', () => this._pause()));
+      return;
+    }
+    const rng = (n, k) => {
+      const i = el('input'), pc = v => Math.round(v * 100) + '%', v = el('b', '', pc(S[k]));
+      Object.assign(i, { type: 'range', min: 0, max: 1, step: 0.05 });
       i.value = S[k];
       i.setAttribute('aria-label', n);
-      i.addEventListener('input', () => { v.textContent = f(+i.value); this._setv(k, +i.value); });
+      i.addEventListener('input', () => { v.textContent = pc(+i.value); this._setv(k, +i.value); });
       return row(n, i, v);
     };
     const seg = (n, k, os) => {
@@ -658,37 +869,25 @@ export class UI {
       pa();
       return row(n, d);
     };
-    const pc = v => Math.round(v * 100) + '%';
-    box.className = 'pb sc';
-    const kids = [
-      rng(this.touch ? 'Камера' : 'Мышь', 'sens', 0.3, 2.5, 0.1, v => 'x' + num(v)),
-      seg('Графика', 'quality', [[0, 'Слабая'], [1, 'Средняя'], [2, 'Сочная']]),
-      rng('Звуки', 'sfx', 0, 1, 0.05, pc),
-      rng('Музыка', 'music', 0, 1, 0.05, pc),
-      rng('Голоса', 'voice', 0, 1, 0.05, pc),
-      seg('Микрофон', 'micMode', [['ptt', 'По кнопке'], ['open', 'Всегда']]),
-    ];
-    this.mrow = el('div', 'seg');
-    this.mrow.setAttribute('role', 'group');
-    if (g) kids.push(row('Мой голос', this.mrow));
-    kids.push(seg('Слышно', 'hearAll', [[true, 'Всю карту'], [false, 'Кто рядом']]));
+    const kids = [rng('Звуки', 'sfx'), rng('Музыка', 'music'), rng('Голоса', 'voice')];
+    if (g) { this.mrow = el('div', 'seg'); this.mrow.setAttribute('role', 'group'); kids.push(row('Мой голос', this.mrow)); }
+    kids.push(seg('Микрофон', 'micMode', [['ptt', 'По кнопке'], ['open', 'Всегда']]), seg('Графика', 'quality', [[0, 'Слабая'], [1, 'Средняя'], [2, 'Сочная']]), seg('Тряска', 'shake', [[true, 'Да'], [false, 'Нет']]));
     if (g) {
       const s = el('div', 'strip');
       this.pcells = this._grid(s, i => this._next(i));
       this.pcells[this.ch].classList.add('cur');
-      kids.push(el('h4', '', 'Боец на следующий выход'), s);
-    } else this.pcells = null;
+      kids.push(el('h4', '', 'Боец на следующий раунд'), s);
+    }
     box.replaceChildren(...kids);
     this._micRow();
-    const f = $('#pfoot'), bt = (t, c, fn) => { const b = el('button', c, t); b.type = 'button'; b.addEventListener('click', fn); return b; };
-    f.replaceChildren(bt(g ? 'Драться' : 'Готово', 'big', () => this.pause(false)), bt('Позвать', '', async () => { const r = await tg.share(); if (r === 'copied') this.toast('Ссылка скопирована'); if (r === 'fail') this.toast('Не вышло поделиться'); }));
-    if (g) f.append(bt('Управление', '', () => { this.pause(false); this._hintBody(); this._show('hint', true); if (this.input) this.input.unlock(); }), bt('В меню', 'red', () => { this.pause(false); this.cb.onExit && this.cb.onExit(); }));
+    f.replaceChildren(bt(g ? 'В ВОЗНЮ' : 'Готово', 'big', () => this.pause(false)), bt('Позвать друзей', '', () => this._share()), bt('Управление', '', () => this._pause(true)));
+    if (g) f.append(bt('Выйти в меню', 'red', () => { this.pause(false); this.cb.onExit && this.cb.onExit(); }));
     if (this.pcells) this.pcells[this.ch].scrollIntoView({ block: 'nearest', inline: 'center' });
     box.scrollTop = 0;
   }
   _micRow() {
     if (!this.mrow) return;
     const s = this.micState, on = s === 'on' || s === 'live', m = (t, v, c) => { const b = el('button', c ? 'cur' : '', t); b.type = 'button'; b.setAttribute('aria-pressed', c); b.addEventListener('click', () => { if (v !== (this.micState === 'on' || this.micState === 'live')) this.cb.onMic && this.cb.onMic(v ? 'on' : 'off'); }); return b; };
-    this.mrow.replaceChildren(m(s === 'denied' ? 'Запрещён' : 'Вкл', true, on), m('Выкл', false, !on));
+    this.mrow.replaceChildren(m(s === 'denied' ? 'Запрещён' : s === 'unsupported' ? 'Не работает' : 'Вкл', true, on), m('Выкл', false, !on));
   }
 }
