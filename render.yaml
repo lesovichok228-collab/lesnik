@@ -4,7 +4,6 @@ services:
     runtime: docker
     plan: free
     branch: online
-    numInstances: 1
     region: frankfurt
     healthCheckPath: /health
     envVars:
