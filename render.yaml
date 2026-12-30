@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: lesnik-online
+    runtime: docker
+    plan: free
+    branch: online
+    numInstances: 1
+    region: frankfurt
+    healthCheckPath: /health
+    envVars:
+      - key: BOT_TOKEN
+        sync: false

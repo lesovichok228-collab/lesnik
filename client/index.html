@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#08080d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Лесник Онлайн: зимняя драка персонажей чата. Все против всех, один сервер, заходи когда хочешь.">
+<title>ЛЕСНИК ОНЛАЙН</title>
+<style>html,body{margin:0;height:100%;background:#08080d;color:#f0eee6}</style>
+<link rel="preload" href="assets/fonts/press-start-2p-cyr.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/pix-cyr.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+<script>
+// Показать причину, если игра не смогла запуститься, а не вечную загрузку
+addEventListener('error', function (e) {
+  var l = document.getElementById('loading'), t = document.getElementById('ltext');
+  var own = e.target && e.target.tagName === 'SCRIPT' ? !/telegram/.test(e.target.src || '') : !!e.message;
+  if (own && l && t && l.classList.contains('on') && !window.LESNIK_READY) {
+    t.textContent = 'Не завелось. Проверь интернет и обнови';
+    document.getElementById('lre').hidden = false;
+  }
+}, true);
+</script>
+<script src="https://telegram.org/js/telegram-web-app.js" id="tgjs" async></script>
+</head>
+<body>
+<canvas id="c" aria-label="Игровое поле"></canvas>
+
+<div id="names" aria-hidden="true"></div>
+<div id="dmg" aria-hidden="true"></div>
+<div id="low" aria-hidden="true"></div>
+
+<div id="hud">
+  <div id="me">
+    <div class="mrow"><span class="pt" id="mpt"></span>
+      <div class="mb">
+        <div class="hb"><i id="mhp"></i><b id="mhpn">100</b></div>
+        <div class="sb"><i id="mst"></i></div>
+      </div>
+    </div>
+  </div>
+  <div id="tools">
+    <button id="bmic" class="ib" aria-label="Голос выключен. Включить микрофон"><span class="ic"></span><em></em></button>
+    <button id="bchat" class="ib" aria-label="Написать в чат"><span class="ic"></span><em>чат</em></button>
+    <button id="bphr" class="ib" aria-label="Фразы бойца"><span class="ic"></span><em>фразы</em></button>
+  </div>
+  <div id="clog" role="log" aria-label="Чат"></div>
+  <div id="tr">
+    <button id="top" aria-label="Таблица счёта"><span id="clk">0:00</span><span id="t3"></span></button>
+    <button id="bpause" class="ib" aria-label="Пауза и настройки"><span class="ic"></span></button>
+  </div>
+  <div id="feed" aria-live="off"></div>
+  <div id="spk"></div>
+  <div id="ping"></div>
+  <div id="cross" aria-hidden="true"></div>
+  <div id="joy" aria-hidden="true"><i id="ring"></i><i id="knob"></i></div>
+  <div id="pad">
+    <button class="ab" data-b="block" aria-label="Блок"><span class="ic"></span><kbd>ПКМ</kbd></button>
+    <button class="ab" data-b="throw" aria-label="Бросок"><u></u><span class="ic"></span><s></s><kbd>F</kbd></button>
+    <button class="ab" data-b="skill" aria-label="Умение"><u></u><span class="ic"></span><s></s><kbd>E</kbd></button>
+    <button class="ab" data-b="dodge" aria-label="Рывок"><span class="ic"></span><kbd>Пробел</kbd></button>
+    <button class="ab" data-b="atk" aria-label="Удар. Держать: тяжёлый удар"><span class="ic"></span><kbd>ЛКМ</kbd></button>
+  </div>
+  <div id="lockh">Кликни по игре, чтобы управлять мышью</div>
+</div>
+
+<form id="cform" autocomplete="off"><input id="cin" maxlength="120" enterkeyhint="send" aria-label="Сообщение в чат" placeholder="Сообщение всем"><button type="submit">Послать</button><button type="button" id="cx" class="ib" aria-label="Закрыть чат">✕</button></form>
+
+<div id="phr" role="dialog" aria-label="Фразы бойца"><div id="phl"></div><div class="phb"><button id="phm"></button><button id="phx">Закрыть</button></div></div>
+
+<section class="scr" id="score" role="dialog" aria-label="Таблица счёта"><div class="win"><header><h2>СЧЁТ</h2><button class="ib" id="sx" aria-label="Закрыть таблицу">✕</button></header><div id="stab"></div></div></section>
+
+<section class="scr" id="dead" aria-label="Тебя вырубили"><div class="dt"><h2>ВЫРУБИЛИ</h2><div id="dk"></div><div id="dcd"></div></div><div class="db"><div id="dh">Сменить бойца</div><div id="dgrid" class="strip"></div></div></section>
+
+<section class="scr" id="end" aria-label="Конец раунда"><h2>КОНЕЦ РАУНДА</h2><div id="pod"></div><div id="eme"></div><div id="ecd"></div></section>
+
+<section class="scr" id="menu" aria-label="Выбор бойца">
+  <div class="mh"><h1>ЛЕСНИК <small>ОНЛАЙН</small></h1><div id="online"></div></div>
+  <div id="stage"></div>
+  <div id="info">
+    <h3 id="in"></h3><p id="idt"></p>
+    <div id="ist"></div>
+    <div id="isk"></div>
+  </div>
+  <div id="grid" role="radiogroup" aria-label="Бойцы"></div>
+  <form id="go"><label for="nick">Ник</label><input id="nick" placeholder="Твой ник" maxlength="16" autocomplete="off" spellcheck="false" enterkeyhint="go"><button type="button" id="bset" class="ib" aria-label="Настройки"><span class="ic"></span></button><button type="submit" id="bgo">В БОЙ</button></form>
+</section>
+
+<section class="scr" id="pause" role="dialog" aria-label="Пауза и настройки"><div class="win"><header><h2 id="ptt"></h2><button class="ib" id="px" aria-label="Закрыть">✕</button></header><div class="pb" id="pbody"></div><footer id="pfoot"></footer></div></section>
+
+<section class="scr" id="hint" role="dialog" aria-label="Как играть"><div class="win"><header><h2>КАК ИГРАТЬ</h2></header><div id="hbody"></div><button id="hgo" class="big">Понял</button></div></section>
+
+<div id="status" role="status"></div>
+<div id="toast" role="status"></div>
+
+<section class="scr on" id="loading" aria-label="Загрузка"><h1>ЛЕСНИК <small>ОНЛАЙН</small></h1><div class="lb"><i id="lbar"></i></div><div id="ltext" role="status">Растапливаю печь...</div><button id="lre" hidden onclick="location.reload()">Обновить</button></section>
+
+<script src="js/config.js"></script>
+<script src="js/three.global.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
