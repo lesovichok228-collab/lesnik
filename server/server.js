@@ -244,7 +244,7 @@ export async function startServer({ port = 8080, host, token = '', root = ROOT, 
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const s = await startServer({ port: Number(process.env.PORT) || 8080, token: process.env.BOT_TOKEN || '' });
+  const s = await startServer({ port: Number(process.env.PORT) || 8080, host: process.env.HOST || undefined, token: process.env.BOT_TOKEN || '' });
   const stop = () => { setTimeout(() => process.exit(0), 3000).unref(); s.close().then(() => process.exit(0)); };
   process.on('SIGTERM', stop); process.on('SIGINT', stop);
 }
