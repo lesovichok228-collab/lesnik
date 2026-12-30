@@ -13,3 +13,9 @@ test('ссылка: нерабочий сервис пропускается, р
   assert.match(providers('http://localhost:8081')[1].cmd, /80:127\.0\.0\.1:8081 /);
   setTimeout(() => process.exit(process.exitCode || 0), 100).unref();
 });
+test('адреса сервисов узнаются в их настоящем выводе', () => {
+  const [cf, lr] = providers('http://localhost:8080');
+  assert.deepEqual('ef04793b6d73de.app.lhr.life tunneled with tls termination, https://ef04793b6d73de.app.lhr.life\n docs https://localhost.run/docs/'.match(lr.re), ['https://ef04793b6d73de.app.lhr.life']);
+  assert.deepEqual('https://abc12.lhr.life'.match(lr.re), ['https://abc12.lhr.life']);
+  assert.deepEqual('INF |  https://racial-kent-wit-encourage.trycloudflare.com   |'.match(cf.re), ['https://racial-kent-wit-encourage.trycloudflare.com']);
+});

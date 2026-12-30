@@ -4,7 +4,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms)), win = process.platform =
 
 export const providers = local => [
   { n: 'Cloudflare', cmd: `npx --yes cloudflared tunnel --no-autoupdate --protocol http2 --url ${local}`, re: /https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/g },
-  { n: 'localhost.run', cmd: `ssh -T -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 -o ExitOnForwardFailure=yes -R 80:127.0.0.1:${new URL(local).port} nokey@localhost.run`, re: /https:\/\/[a-z0-9-]+\.lhr\.life/g },
+  { n: 'localhost.run', cmd: `ssh -T -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 -o ExitOnForwardFailure=yes -R 80:127.0.0.1:${new URL(local).port} nokey@localhost.run`, re: /https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)*\.lhr\.life/g },
 ];
 // останавливаем только то, что сами запустили
 const kill = p => { if (p.exitCode != null) return; if (win) spawn('taskkill', ['/T', '/F', '/PID', String(p.pid)], { stdio: 'ignore' }); else try { process.kill(-p.pid); } catch {} };
