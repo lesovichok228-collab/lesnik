@@ -301,7 +301,7 @@ export class Stage {
       fragmentShader: `uniform vec3 uF,uCam;uniform float uT,uH;varying vec3 l,n,w;varying vec4 s;float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.55);}void main(){float sw=floor(s.w+.5),r=h2(vec2(sw,3.));vec3 b=r<.25?vec3(.45,.35,.85):r<.5?vec3(.35,.45,.9):r<.75?vec3(.7,.36,.75):vec3(.32,.55,.8),c;
       if(n.y>.5){c=mix(vec3(.72,.76,1.),b,.35);vec2 e=min(l.xz,1.-l.xz)*s.xz;if(min(e.x,e.y)<.3)c=b*1.25;vec2 q=l.xz*s.xz-s.xz*vec2(.3+.3*r,.4);if(max(abs(q.x),abs(q.y))<.6)c=b*.7;if(s.y>18.){float m=length(l.xz-.5)*s.x;c=mix(c,vec3(1.,.2,.2),smoothstep(1.,.2,m)*(.5+.5*sin(uT*3.+sw)));}}
       else{vec2 q=vec2(abs(n.x)>.5?l.z*s.z:l.x*s.x,l.y*s.y)*vec2(1.1,.9);vec2 f=fract(q),i=floor(q);float o=h2(i+sw*7.),a=step(.2,f.x)*step(f.x,.8)*step(.25,f.y)*step(f.y,.8);vec3 W=o>.52?(o>.9?vec3(.5,.95,1.):o>.72?vec3(1.,.82,.4):vec3(1.,.62,.3)):b*.45;c=mix(b*(abs(n.x)>.5?.42:.55),W,a);c*=.55+.45*l.y;}
-      c=mix(c,uF,smoothstep(uH*.35,uH,length(w-uCam))*.64+.36);gl_FragColor=vec4(c,1.);}` })); this.city.frustumCulled = false;
+      c=mix(c,uF,smoothstep(uH*.35,uH,length(w-uCam))*.32+.68);gl_FragColor=vec4(c,1.);}` })); this.city.frustumCulled = false;
     // ёлки для зимы
     const kt = new Kit(); kt.lathe([[0, 0], [.35, 0], [.3, 1], [0, 1]], 6, 0x8a5a34); for (let k = 0; k < 3; k++) { kt.lathe([[0, 0], [2.1 - k * .55, 0], [0, 2.4 - k * .2]], 7, k & 1 ? 0x1c7c50 : 0x176c46, 0, 1 + k * 1.5, 0); kt.lathe([[0, 0], [1 - k * .25, 0], [0, 1.15]], 7, 0xdcebff, 0, 2.28 + k * 1.44, 0); }
     this.trees = new THREE.InstancedMesh(kt.geo(), this.tmat = KMAT(), 90); for (let k = 0; k < 90; k++) { const s = .8 + H(k, 5) * .9; let x = (H(k, 1) - .5) * 110, z = 20 - H(k, 2) * 90; if (abs(x) < 13 && z > -14) x += x < 0 ? -14 : 14; this.trees.setMatrixAt(k, this.M.compose(this.V.set(x, 0, z), this.Q.identity(), this.S.set(s, s, s))); } this.trees.frustumCulled = false;
@@ -448,7 +448,8 @@ export class Stage {
     this.mP.needsUpdate = this.mK.needsUpdate = true; this.mg.instanceCount = this.mn; this.mn = 0; this.fr = (this.fr | 0) + 1;
     const cp = this.cam.position; this.eu.uCam.value.copy(cp); this.du.uCam.value.copy(cp); this.gr.position.x = cp.x; this.gr.position.z = cp.z - 60; this.uPx.value.x = 2 * Math.tan(this.cam.fov * PI / 360) / this.Hh(); this.du.uS.value = this.Hh() * min(2, globalThis.devicePixelRatio || 1) / (2 * Math.tan(this.cam.fov * PI / 360));
     if (this.info?.follow) { const z0 = Math.round((this.C.z) / 24) * 24; this._off(0, z0); const c = Math.round(cp.z / 9) * 9; this.city.position.z = c; this.trees.position.z = Math.round(cp.z / 90) * 90; } else { this._off(this.phase === 'menu' ? 59.6 : 0, 0); this.city.position.z = 0; this.trees.position.z = 0; }
-    if ((this.bt += dt) > 2.2) { this.bt = 0; this.bk = ((this.bk ?? -1) + 1) % 3; if (this.scr[this.bk].on) this._bb(this.bk); }
+    { const q = this.phase === 'menu' || this.phase === 'podium'; this.dec.visible = q; this.pts.visible = q; }
+    if ((this.bt += dt) > 7) { this.bt = 0; this.bk = ((this.bk ?? -1) + 1) % 3; if (this.scr[this.bk].on) this._bb(this.bk); }
   }
   dispose() {
     this.podium(null); for (const o of this.O.values()) this._drop(o); for (const I of this.I.values()) for (const p of I.parts || []) p.im.dispose(); const all = [this.group, this.pm, this.lm, this.mm, this.cr, this.sky, this.gr, this.city, this.trees, this.dec, this.pts, this.hemi, this.sun]; this.scene.remove(...all);

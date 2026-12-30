@@ -1,5 +1,5 @@
 // Экраны и HUD. Только DOM, three.js не нужен.
-import { CH, ROUNDS } from '../shared/const.js';
+import { CH, ROUNDS, T_INTRO, SPEED } from '../shared/const.js';
 import { tg } from './tg.js';
 import { likes } from './messages.js';
 
@@ -92,6 +92,15 @@ const spare = c => ['Здарова', 'Иди сюда', 'РЕФ!', 'Ну всё
 // синяки: 0% белый, 60% жёлтый, 200% красный
 const dmgCol = v => (v < 60 ? `hsl(50 100% ${100 - v * 0.6}%)` : `hsl(${Math.max(0, 50 - (v - 60) * 0.42) | 0} 100% ${Math.max(58, 64 - (v - 60) * 0.05) | 0}%)`);
 
+// правило коротко: что делать и чего бояться
+const HELP = {
+  truck: ['Уходи с красной полосы: по ней едет фура', 'Собьёт фура или упадёшь с края, вылетишь'], iron: ['Выходи из тени: туда упадёт утюг', 'Пол ломается, не провались'],
+  herring: ['Селёдка у тебя? Догони любого и ударь', 'У кого рванёт, тот вылетит'], money: ['Собери больше всех денег. Бей банкомат и богатых', 'Ударили или упал: часть денег потеряешь'],
+  ball: ['Разгонись и вытолкни других с арены', 'Край рушится, держись ближе к центру'], wind: ['Дует ветер? Встань за трубу или ларёк', 'Сдует с крыши, вылетишь'],
+  chairs: ['Музыка стихла? Беги и садись на стул', 'Стульев меньше, чем людей. Остался стоять, смоет'], light: ['Зелёный: беги вверх. Красный: стой и не двигайся', 'Шевельнулся на красном, отбросит назад'],
+  quiz: ['Прочитай вопрос и встань на ответ', 'Неверные площадки провалятся'], floor: ['Всё время двигайся: плитки под тобой падают', 'Упал ниже последнего этажа, вылетел'],
+  soup: ['Лезь выше: суп поднимается', 'Два ожога подряд, и ты вылетел'], boss: ['Кидай в великана бомбы и арбузы', 'Великан ты? Скинь всех вниз'],
+};
 export class UI {
   constructor(cb = {}) {
     this.cb = cb;
@@ -192,6 +201,7 @@ export class UI {
     this._say($('#px'), () => this.pause(false));
     this._say($('#phx'), () => this.phrases(false));
     this._say($('#phm'), () => { this.phAll = !this.phAll; this._phr(); });
+    for (const id of ['#irdy', '#rrdy']) this._say($(id), () => { $(id).disabled = true; this.cb.onReady && this.cb.onReady(); });
     this._say($('#pinv'), () => this._share());
     this._say($('#pag'), () => {
       this._show('pod', false);
@@ -460,7 +470,7 @@ export class UI {
 
   // ---------- карточка режима ----------
   // msg = событие mode: {title, likes, rule, n, of}. left: сколько секунд до начала
-  intro(msg, left = 5) {
+  intro(msg, left = T_INTRO / SPEED, ch = this.ch) {
     this._clear();
     this.ghost(false);
     this.hud(null);
@@ -477,8 +487,13 @@ export class UI {
     const t = String(msg.title || ''), n = t.length;
     $('#ittl').textContent = t;
     $('#ittl').className = n < 16 ? 'xl' : n < 34 ? 'l' : n < 70 ? 'm' : 's';
-    $('#irule').textContent = msg.rule || '';
-    $('#irule').className = String(msg.rule || '').length > 38 ? 'm' : '';
+    const h = this.help = HELP[msg.id] || [msg.rule || '', ''];
+    $('#irule').textContent = h[0];
+    $('#irule').className = h[0].length > 38 ? 'm' : '';
+    $('#irisk').textContent = h[1];
+    $('#irisk').hidden = !h[1];
+    $('#iwho').replaceChildren(this._pt(ch), el('span', '', 'Ты: ' + CH[ch].n + '. Ищи жёлтый круг'));
+    this.ready(0, 0);
     const lk = msg.likes | 0, le = $('#ilk');
     $('#irea').hidden = !lk;
     le.textContent = 0;
@@ -497,6 +512,10 @@ export class UI {
     }, 'intro');
     this._later(900, () => { this._fx('rule'); tg.haptic('medium'); }, 'intro');
     this._second();
+  }
+  // сколько людей нажали «Понятно» или «Дальше»
+  ready(n, of) {
+    for (const [id, t] of [['#irdy', 'Понятно'], ['#rrdy', 'Дальше']]) { const b = $(id); b.textContent = n && of > 1 ? `Ждём: ${n} из ${of}` : t; if (!n) b.disabled = false; }
   }
   // событие go: «ВОЗНЯ!»
   go() {
@@ -519,6 +538,7 @@ export class UI {
   // строка режима по центру сверху: {text, big, bar 0..1, color} или null
   hud(o) {
     const m = $('#mh');
+    if (this.ph === 'play' && this.help && !(o && (o.text || o.big))) o = { ...o, text: this.help[0] }; // правило видно весь раунд
     this._w('hon', !!o, v => m.classList.toggle('on', v));
     if (!o) return;
     this._tx('#mht', o.text || '');
@@ -529,13 +549,15 @@ export class UI {
   }
   // событие txt: big = огромная надпись, иначе плашка
   txt(m, big = 0) {
-    const e = $('#big'), n = String(m).length;
+    const e = $('#big'), n = String(m).length, t = now(), busy = (this.txU || 0) - t;
+    if (busy > 0) { clearTimeout(this.txQ); this.txQ = setTimeout(() => this.txt(m, big), busy); return; } // не перебивать, дать дочитать
+    this.txU = t + 1500;
     this._cancel('big');
     e.textContent = m;
     e.className = '';
     void e.offsetWidth;
     e.className = 'on ' + (big ? 'b' : 's') + (n > 26 ? ' lng' : n > 13 ? ' mid' : '');
-    this._later(big ? 1700 : 2300, () => (e.className = ''), 'big');
+    this._later(3200, () => (e.className = ''), 'big');
   }
   // надпись в точке экрана: «БАМ!», «+1»
   pop(t, x, y, color = '#ffe14a') {
@@ -564,14 +586,14 @@ export class UI {
     if (by) l.append(nm(a), el('i', '', pick(VERB[0])), nm(v));
     else l.append(nm(v), el('i', '', why === 'left' ? 'ушёл домой' : why || pick(VERB.self)));
     if (v.id === this.myId) l.classList.add('bad'); else if (by && a.id === this.myId) l.classList.add('good');
-    l.till = now() + 4500;
+    l.till = now() + 6000;
     box.append(l);
-    while (box.children.length > 4) box.firstChild.remove();
+    while (box.children.length > 2) box.firstChild.remove();
     if (by && a.id === this.myId) {
       const t = now();
       this.kn = t - this.kt < 7000 ? this.kn + 1 : 1;
       this.kt = t;
-      this.combo(this.kn < 2 ? 'Вынес!' : `${COMBO[Math.min(5, this.kn)]}, минус ${this.kn}`, v.n);
+      this.combo(this.kn < 2 ? 'Вынес!' : `Минус ${this.kn}`, v.n);
       tg.haptic('success');
     }
   }
@@ -586,8 +608,8 @@ export class UI {
     if (!on) return;
     this.instant = false;
     this.phrases(false);
-    g.children[0].textContent = o ? 'Раунд уже идёт' : 'Ты теперь хейтер';
-    g.children[1].textContent = o ? 'Пока кидай помидоры, скоро зайдёшь' : 'Кидай помидоры!';
+    g.children[0].textContent = o ? 'Раунд уже идёт' : 'Ты вылетел';
+    g.children[1].textContent = o ? 'Пока кидай помидоры, скоро зайдёшь' : 'Жди следующий раунд и кидай помидоры в живых';
     void g.offsetWidth;
     g.className = 'on';
     $('#pad [data-b=tom] kbd').textContent = 'ЛКМ, пробел';
@@ -669,7 +691,7 @@ export class UI {
     t.textContent = m;
     t.classList.add('on');
     clearTimeout(this._tt);
-    this._tt = setTimeout(() => t.classList.remove('on'), 2600);
+    this._tt = setTimeout(() => t.classList.remove('on'), 4000);
   }
   // list: [{id, n, x, y, dmg, vis (true|false|0..1), say, voice, me}], x,y пиксели экрана над головой
   names(list) {
@@ -685,6 +707,7 @@ export class UI {
       s.o.style.transform = `translate3d(${o.x | 0}px,${o.y | 0}px,0) translate(-50%,-100%)`;
       const n = o.me ? 'ТЫ' : o.n;
       if (s.nt !== n || s.mine !== !!o.me) { s.nt = n; s.mine = !!o.me; s.n.textContent = n; s.o.classList.toggle('me', !!o.me); }
+      if (s.col !== (o.col || '')) { s.col = o.col || ''; s.n.style.color = s.col; }
       const h = Math.round(o.dmg || 0);
       if (s.dm !== h) { s.dm = h; s.h.textContent = h ? h + '%' : ''; s.h.style.color = dmgCol(h); }
       const y = o.say || '';

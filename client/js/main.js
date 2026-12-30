@@ -1,5 +1,5 @@
 // Склейка: меню, матч, предсказание своего бойца, показ остальных, события.
-import { CH, BTN, ACT, ACTT, FL, DT, TICK } from '../shared/const.js';
+import { CH, BTN, ACT, ACTT, FL, DT, TICK, SPEED } from '../shared/const.js';
 import { world, newBody, stepMove } from '../shared/phys.js';
 import { Net, healthUrl } from './net.js';
 import { UI } from './ui.js';
@@ -17,12 +17,15 @@ import { VIEWS } from './modes/index.js';
 const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {} return null; };
 const uid = store('lo_uid') || (() => { const u = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join(''); store('lo_uid', u); return u; })();
-const V = new THREE.Vector3(), LAG = 0.12, SPEED = [0.62, 1.38];
+const V = new THREE.Vector3(), LAG = 0.14, STEP = 1 / TICK;
 let ui, input, net, vc = null, stage, fx, rnd, scene, cam, preview = null, ready = false, state = 'load', offline = false, myCh = 0, play$ = null;
 let myId = -1, ro = new Map(), now = 0, last = 0, acc = 0, seq = 0, off = null, lastK = 0;
 let W = world(), body = null, hist = [], err = { x: 0, y: 0, z: 0 }, lb = 0, me = null, pre = null;
 let mode = null, phase = 'podium', left = 0, view = null, c = null, objs = new Map(), objT = 0, mvT = new Map(), out = true, ghost = { x: 0, z: 0 }, autoQ = 0, slowF = 0, fpsN = 0, menuT = 0, uiT = 0, fastT = 0, combo = { n: 0, t: 0 };
 const ents = new Map();
+// живые люди получают по цвету: кольцо на полу и имя. Боты без подписей
+const COL = ['#3be0ff', '#ff5a8a', '#7dff6a', '#ff9a3a', '#b98aff', '#ffffff', '#36d6a0', '#ff6a5a'], colOf = id => { const h = [...ro.values()].filter(r => !r.b && r.id !== myId).map(r => r.id).sort((a, b) => a - b); return COL[Math.max(0, h.indexOf(id)) % COL.length]; };
+const mine = (...ids) => ids.includes(myId), human = id => !!id && !rec(id).b;
 const rec = id => ro.get(id) || { id, n: '?', ch: 0, k: 0, sc: 0, o: 1, b: 0 };
 
 // ---------- бойцы
@@ -96,7 +99,7 @@ function setMode(m, intro) {
   ui.ghost(false);
   ui.alive && ui.alive();
   if (intro) {
-    ui.intro(m);
+    ui.intro({ ...m, time: m.time / SPEED }, undefined, rec(myId).ch);
     audio.stinger('intro');
     audio.announce(m.id);
   }
@@ -107,9 +110,9 @@ function setMode(m, intro) {
 function setW(w) { if (w) (W.wind.x = w[0]), (W.wind.z = w[1]), (W.slip = w[2]), (W.speed = w[3]), (W.grav = w[4]); }
 function setPh(ph) {
   phase = ph[0];
-  left = ph[1];
+  left = ph[1] / SPEED; // настоящие секунды
   W.frozen = phase === 'intro';
-  if (c) (c.phase = phase), (c.left = left), (c.t = mode ? Math.max(0, mode.time - left) : 0);
+  if (c) (c.phase = phase), (c.left = ph[1]), (c.t = mode ? Math.max(0, mode.time - ph[1]) : 0);
   ui.phase(phase, left, ph[2], ph[3]);
 }
 // ---------- сообщения
@@ -211,11 +214,13 @@ const at = id => { const e = ents.get(id); return e ? { x: e.x, y: e.y, z: e.z }
 function speak(id, i) {
   const e = ents.get(id), r = rec(id), t = (PHR[CH[r.ch].k] || [])[i];
   if (!t) return null;
+  if (r.b && [...ents.values()].some(q => q !== e && q.say && now < q.sayT)) return null; // боты не перебивают
   const s = audio.say(r.ch, i, e ? { x: e.x, z: e.z, id } : { id }) || 0;
-  if (e) (e.say = t), (e.sayT = now + Math.max(2, s + 0.5)), e.actor.setTalk(Math.max(1, s));
+  if (e) (e.say = t), (e.sayT = now + Math.max(4.5, s + 1.5, 3 + t.length * 0.07)), e.actor.setTalk(Math.max(1, s));
   return t;
 }
 const VERB = { left: 'сбежал', soup: 'сварился', herring: 'провонял', boom: 'взорвался', truck: 'попал под фуру', down: 'свалился' };
+const OUT = { soup: 'Ты сварился в супе', herring: 'Селёдка рванула у тебя', truck: 'Тебя сбила фура', wave: 'Не хватило стула: смыло', quiz: 'Неверный ответ' };
 // счётчики матча для смешных званий
 const shake = n => { if (ui.settings.shake !== false) stage.shake(n); };
 let stat = new Map();
@@ -229,22 +234,25 @@ function onEv(e) {
     case 'hit': {
       cnt(e.a, 'hits'); cnt(e.v, 'taken');
       const v = at(e.v) || e; if (v.x === undefined) break;
-      fx.hit(v.x, (v.y || 0) + 1, v.z, { heavy: !!e.h });
-      audio.play('whack', { x: v.x, z: v.z, rate: e.h ? 0.8 : 1.1, vol: e.h ? 1 : 0.7 });
-      const ve = ents.get(e.v); if (ve) { ve.actor.flash(); if (e.h) fx.trail(ve.actor.o); }
+      const my = mine(e.a, e.v);
+      fx.quiet = !my;
+      fx.hit(v.x, (v.y || 0) + 1, v.z, { heavy: !!e.h && my });
+      fx.quiet = false;
+      audio.play('whack', { x: v.x, z: v.z, rate: e.h ? 0.8 : 1.1, vol: (e.h ? 1 : 0.7) * (my ? 1 : 0.35) });
+      const ve = ents.get(e.v); if (ve) { ve.actor.flash(); if (e.h && my) fx.trail(ve.actor.o); }
       if (e.v === myId) { shake(e.h ? 0.6 : 0.3); tg.haptic(e.h ? 'heavy' : 'medium'); }
-      else if (e.a === myId) { tg.haptic('light'); combo.n = now - combo.t < 2.2 ? combo.n + 1 : 1; combo.t = now; if (combo.n >= 3) ui.combo(combo.n); }
+      else if (e.a === myId) { tg.haptic('light'); }
       break;
     }
     case 'bump': { const p = at(e.a), q = at(e.b); if (p && q) fx.bump((p.x + q.x) / 2, (p.y + q.y) / 2 + 0.9, (p.z + q.z) / 2, clamp(e.p / 15, 0, 1)), audio.play('bump', { x: p.x, z: p.z, vol: clamp(e.p / 10, 0.2, 1) }); if (e.a === myId || e.b === myId) shake(clamp(e.p / 25, 0.1, 0.5)); break; }
     case 'out': {
       const v = ents.get(e.id), r = rec(e.id), a = e.by ? rec(e.by) : null;
       cnt(e.id, 'out'); if (e.by) cnt(e.by, 'kos');
-      ui.feed(a, r, VERB[e.why]);
-      audio.play('fly', { x: e.x, z: e.z }); audio.play('crowd', { vol: 0.5 }); audio.cry(r.ch, { x: e.x, z: e.z });
+      if (human(e.id) || human(e.by)) ui.feed(a, r, VERB[e.why]);
+      audio.play('fly', { x: e.x, z: e.z, vol: 0.5 }); if (human(e.id)) audio.play('crowd', { vol: 0.4 });
       if (v) (v.dieT = now), (v.vis = false);
-      fx.kill(clamp(e.x, -14, 14), Math.max(-3, e.y), e.z);
-      if (e.id === myId) { becomeGhost(); audio.stinger('out'); tg.haptic('error'); ui.txt(pick('out'), 1); }
+      if (mine(e.id, e.by)) fx.kill(clamp(e.x, -14, 14), Math.max(-3, e.y), e.z); else fx.dust(clamp(e.x, -14, 14), Math.max(-3, e.y), e.z);
+      if (e.id === myId) { becomeGhost(); audio.stinger('out'); tg.haptic('error'); ui.txt(a && a.id !== myId ? `Тебя вынес ${a.n}` : OUT[e.why] || 'Ты упал с арены', 1); }
       else if (e.by === myId) { audio.play('coin', {}); tg.haptic('success'); }
       break;
     }
@@ -259,10 +267,10 @@ function onEv(e) {
       fx.skill(e.k, p.ch, p.x, p.z, p.yaw, p.actor.o, p.y);
       audio.play(s.proj === 'truck' ? 'truckhorn' : e.k === 'shot' ? 'throw' : e.k === 'spin' ? 'heavy' : e.k === 'trap' ? 'trapset' : e.k, p);
       const L = PHR[CH[p.ch].k] || [], n = t => t.toLowerCase().replace(/[^а-яё ]/g, '').trim(), i = L.findIndex(t => n(t) === n(s.n));
-      if (i >= 0) speak(e.id, i);
+      if (i >= 0 && human(e.id)) speak(e.id, i);
       break;
     }
-    case 'boom': fx.boom(e.x, e.y, e.z, e.r, e.k); audio.play(e.k === 'boom' ? 'bomb' : 'boom', e); shake(0.5); break;
+    case 'boom': fx.boom(e.x, e.y, e.z, e.r, e.k); audio.play(e.k === 'boom' ? 'bomb' : 'boom', e); { const p = at(myId); if (p && !out && Math.hypot(p.x - e.x, p.z - e.z) < (e.r || 2) + 2) shake(0.35); } break;
     case 'splat': fx.splat(e.x, e.y, e.z); audio.play('splat', { ...e, vol: 0.5 }); break;
     case 'trap': fx.trap(e.x, e.y, e.z); audio.play('trap', e); break;
     case 'txt': ui.txt(e.m, e.big); break;
@@ -275,8 +283,9 @@ function onEv(e) {
       break;
     }
     case 'podium': ui.ghost(false); { const L = [...ro.values()].sort((a, b) => b.k - a.k).map(q => ({ id: q.id, n: q.n, ch: q.ch, k: q.k, sc: q.sc, ...stat.get(q.id) })), A = award(L); for (const t of e.top) t.t = A[t.id] ? A[t.id].t : undefined; } ui.podium(e.top, myId); endView(); mode = null; for (const q of ents.values()) q.actor.o.visible = false; stage.podium(e.top); audio.theme('podium'); audio.stinger('podium'); audio.play('cheer', {}); break;
+    case 'rdy': ui.ready(e.n, e.of); break;
     case 'say': { const t = speak(e.id, e.i); if (t) { const r = rec(e.id); if (!r.b) ui.chat(r.n, t); } break; }
-    case 'chat': { const p = ents.get(e.id), r = rec(e.id); ui.chat(r.n, e.m); if (p) (p.say = e.m), (p.sayT = now + 3.5); break; }
+    case 'chat': { const p = ents.get(e.id), r = rec(e.id); ui.chat(r.n, e.m); if (p) (p.say = e.m), (p.sayT = now + 5 + e.m.length * 0.07); break; }
   }
   if (c) safe('event', e);
 }
@@ -310,7 +319,7 @@ function showEnts(dt, T) {
     if (!a.o.visible || !B.length) continue;
     let x, y, z, yaw, act, ms, fl;
     if (id === myId && body && !body.held && !out) {
-      const u = clamp(acc / DT, 0, 1), k = Math.exp(-dt * 14);
+      const u = clamp(acc / STEP, 0, 1), k = Math.exp(-dt * 14);
       err.x *= k; err.y *= k; err.z *= k;
       x = body.px + (body.x - body.px) * u + err.x; y = body.py + (body.y - body.py) * u + err.y; z = body.pz + (body.z - body.pz) * u + err.z;
       yaw = body.yaw; act = body.act; ms = body.at * 1000; fl = (B[B.length - 1].fl & ~FL.AIR) | (body.gr ? 0 : FL.AIR);
@@ -319,7 +328,7 @@ function showEnts(dt, T) {
       while (i > 0 && B[i].T > T) i--;
       const p = B[i], n = B[i + 1], u = n && T >= p.T ? (T - p.T) / Math.max(1e-3, n.T - p.T) : 0;
       x = n ? p.x + (n.x - p.x) * u : p.x; y = n ? p.y + (n.y - p.y) * u : p.y; z = n ? p.z + (n.z - p.z) * u : p.z;
-      yaw = n ? p.yaw + wrap(n.yaw - p.yaw) * u : p.yaw; act = p.act; ms = p.ms + Math.max(0, T - p.T) * 1000; fl = p.fl;
+      yaw = n ? p.yaw + wrap(n.yaw - p.yaw) * u : p.yaw; act = p.act; ms = p.ms + Math.max(0, T - p.T) * 1000 * SPEED; fl = p.fl;
       if (n && n.act !== p.act && act && act !== 9 && ms > ACTT[act].d * 1000) act = 0;
     }
     const vx = (x - e.x) / Math.max(dt, 1e-3), vz = (z - e.z) / Math.max(dt, 1e-3), s = e.born ? Math.min(12, Math.hypot(vx, vz)) : 0;
@@ -335,10 +344,11 @@ function showEnts(dt, T) {
     a.o.position.set(x, y + (held ? 0.25 : 0), z);
     a.o.rotation.set(-e.tum, yaw + (held ? Math.sin(now * 25) * 0.12 : 0), e.tilt, 'YXZ');
     if (Math.abs(e.tum) > 0.05) a.o.position.y += Math.abs(Math.sin(e.tum / 2)) * 0.8;
-    a.update(dt, { speed: air || held ? (held ? 5 : 1.5) : fl & FL.BALL ? e.sp * 0.8 : e.sp / e.sc, act, actMs: ms, flags: fl, moveDir: e.dir });
+    a.update(dt * SPEED, { speed: air || held ? (held ? 5 : 1.5) : fl & FL.BALL ? e.sp * 0.8 : e.sp / e.sc, act, actMs: ms, flags: fl, moveDir: e.dir });
     if (fl & FL.INVIS && id !== myId) a.setOpacity(0.06); else if (e.op) a.setOpacity(1);
     e.op = fl & FL.INVIS && id !== myId;
     stage.shadow && stage.shadow(e);
+    if (id !== myId && human(id) && phase !== 'podium') stage.ring(a.o, 0.95, colOf(id));
     if (vc && id !== myId) vc.setPos(id, x, z);
   }
 }
@@ -350,7 +360,9 @@ function names() {
     V.set(e.x, e.y + (e.actor.H || 1.8) * e.sc + 0.3, e.z).project(cam);
     if (V.z > 1 || Math.abs(V.x) > 1.05 || Math.abs(V.y) > 1.1 || (e.fl & FL.INVIS && id !== myId)) continue;
     const r = rec(id);
-    L.push({ id, n: r.n, x: (V.x * 0.5 + 0.5) * w, y: (0.5 - V.y * 0.5) * h, dmg: e.dmg, vis: 1, say: e.say, voice: !!(e.fl & FL.VOICE), me: id === myId, bot: !!r.b });
+    const big = e.fl & FL.BIG, show = id === myId || !r.b || e.say || big;
+    if (!show) continue;
+    L.push({ id, col: id === myId ? null : r.b ? '#d9cfee' : colOf(id), n: big && id !== myId ? 'ЧУДОВИЩЕ' : r.n, x: (V.x * 0.5 + 0.5) * w, y: (0.5 - V.y * 0.5) * h, dmg: 0, vis: 1, say: e.say, voice: !!(e.fl & FL.VOICE), me: id === myId, bot: !!r.b });
   }
   ui.names(L);
 }
@@ -363,11 +375,11 @@ function frame(t) {
   if (state === 'game') {
     input.update && input.update(dt);
     acc += dt;
-    while (acc >= DT) (acc -= DT), tick();
+    while (acc >= STEP) (acc -= STEP), tick();
     const T = off == null ? 0 : now - off - LAG;
     showEnts(dt, T);
     left = Math.max(0, left - dt);
-    if (c) { c.left = left; c.t = mode ? Math.max(0, mode.time - left) : 0; safe('update', dt); }
+    if (c) { c.left = left * SPEED; c.t = mode ? Math.max(0, mode.time - c.left) : 0; safe('update', dt * SPEED); }
     const e = ents.get(myId), p = out ? { x: ghost.x, y: 0, z: ghost.z, out: true } : e && e.buf.length ? { id: myId, x: e.x, y: e.y, z: e.z, out: false } : null;
     stage.update(dt, { me: p, ents, phase, t: now, renderT: T, c });
     ring(p);
@@ -377,13 +389,13 @@ function frame(t) {
       uiT = 0.1;
       const n = [...ro.values()].filter(r => !r.o).length;
       ui.tick({ left, alive: n, total: ro.size, hud: c && phase === 'play' ? safe('hud') || null : null });
-      if (me && !out) ui.me({ dmg: me.dmg, cd: me.cd, cdMax: Math.max(8, CH[me.ch].sk.cd * 1.15), ch: me.ch, carry: !!(body && (body.carry || me.item)), held: !!(body && body.held) });
+      if (me && !out) ui.me({ dmg: me.dmg, cd: me.cd / SPEED, cdMax: Math.max(8, CH[me.ch].sk.cd * 1.15) / SPEED, ch: me.ch, carry: !!(body && (body.carry || me.item)), held: !!(body && body.held) });
       ui.net(offline ? 0 : net.ping);
-      if (phase === 'play' && mode) { audio.intensity(clamp(1 - left / Math.min(20, mode.time * 0.5), 0, 1)); if (left < 5.05 && Math.ceil(left) !== fastT && left > 0.2) (fastT = Math.ceil(left)), audio.play('tick', {}); }
+      if (phase === 'play' && mode) { audio.intensity(left < 10 ? 0.35 : 0); if (left < 5.05 && Math.ceil(left) !== fastT && left > 0.2) (fastT = Math.ceil(left)), audio.play('tick', {}); }
     }
     perf(dt);
   } else menuCam(dt);
-  fx.update(dt);
+  fx.update(dt * SPEED);
   rnd.render(scene, cam);
 }
 // прицел хейтера
@@ -484,7 +496,7 @@ async function boot() {
   tg.init();
   ui = new UI({
     onPlay: play, onChar: ch => (state === 'game' ? ((myCh = ch), (play$.ch = ch), net.send({ t: 'ch', ch })) : setPreview(ch)),
-    onSay: i => net.send({ t: 'say', i }), onChat: m => net.send({ t: 'chat', m }), onMic: mic, onMute: (id, b) => vc && vc.mute(id, b), onSetting: setting, onExit: leave,
+    onSay: i => net.send({ t: 'say', i }), onChat: m => net.send({ t: 'chat', m }), onMic: mic, onMute: (id, b) => vc && vc.mute(id, b), onSetting: setting, onExit: leave, onReady: () => net.send({ t: 'rdy' }),
   });
   net = new Net({
     msg: onMsg, voice: (id, u) => vc && vc.receive(id, u), open: () => (ui.status(null), makeVoice()),

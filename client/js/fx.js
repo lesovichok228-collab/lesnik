@@ -88,14 +88,14 @@ export class FX {
   // высота пола под точкой; если там пропасть, частицы просто падают мимо
   g(x, y, z) { const f = this.floor ? this.floor(x, z, y + .3) : 0; return this.fy = f === null ? -99 : f; }
   /** слово-комикс. Редко: не чаще раза в 0.55 с на весь экран. i номер в WORDS или случайное */
-  word(x, y, z, i = -1, force = false) { if (!force && this.t - this.lastWord < .55) return false; this.lastWord = this.t; if (i < 0) i = this.wi = (this.wi + 1 + (R() * 3 | 0)) % WORDS.length; this.q(WORD, x, y + 1.1, z, .2, 1.45, .85, C.wht, { rot: rr(-.22, .22), par: i }); return true; }
+  word(x, y, z, i = -1, force = false) { if (this.quiet || !force && this.t - this.lastWord < 3) return false; this.lastWord = this.t; if (i < 0) i = this.wi = (this.wi + 1 + (R() * 3 | 0)) % WORDS.length; this.q(WORD, x, y + 1.1, z, .2, 1.45, .85, C.wht, { rot: rr(-.22, .22), par: i }); return true; }
 
   hit(x, y, z, { heavy, block, word } = {}) {
     this.g(x, y, z);
     if (block) { this.q(SHIELD, x, y, z, .55, .85, .24, C.blu, { a: .95 }); for (let i = 0; i < 7; i++) { const a = R() * 6.28; this.p(x, y, z, sin(a) * 4, rr(0, 4), cos(a) * 4, i & 1 ? C.wht : C.ice, .3, .08, .28, SPARK, 8, 2, .4); } return; }
-    const s = heavy ? 1.5 : .95;
+    const s = heavy ? 1.5 : this.quiet ? .6 : .95;
     this.q(BURST, x, y, z, s * .5, s, heavy ? .28 : .2, heavy ? C.org : C.yel, { rot: R() * 6, par: heavy ? 11 : 8 });
-    for (let i = 0, n = heavy ? 16 : 8; i < n; i++) { const a = R() * 6.283, v = rr(2, heavy ? 8 : 5); this.p(x, y, z, sin(a) * v, rr(-.5, heavy ? 7 : 4), cos(a) * v, i % 3 ? C.yel : C.wht, .26, .07, rr(.25, .5), i % 2 ? STAR : SQ, 12, 1.5); }
+    for (let i = 0, n = heavy ? 12 : this.quiet ? 2 : 6; i < n; i++) { const a = R() * 6.283, v = rr(2, heavy ? 8 : 5); this.p(x, y, z, sin(a) * v, rr(-.5, heavy ? 7 : 4), cos(a) * v, i % 3 ? C.yel : C.wht, .26, .07, rr(.25, .5), i % 2 ? STAR : SQ, 12, 1.5); }
     if (heavy) { this.q(RING, x, y, z, .4, 2.2, .3, C.wht, { par: .7, a: .8 }); if (this.fy > -50) this.puffs(x, this.fy + .15, z, 6, C.dst, 3, .7, .5); this.kick(x, z, .4); if (word || R() < .55) this.word(x, y, z); }
   }
   /** взрыв. r радиус, k вид: 'boom' и любой предмет из PCOL. Старый вызов boom(x, z, proj) тоже понимает */

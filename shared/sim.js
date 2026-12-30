@@ -24,6 +24,7 @@ export class Sim {
   setChar(id, ch) { const p = this.players.get(id); if (p && Number.isInteger(ch) && CH[ch]) { p.nch = ch; if (p.out || this.phase !== 'play') { p.ch = ch; this.rv++; } } }
   say(id, i) { const p = this.players.get(id); if (!p || !Number.isInteger(i) || i < 0 || i > 23 || p.say > 0) return; p.say = 2; this.ev.push({ e: 'say', id, i }); }
   chat(id, m) { const p = this.players.get(id); if (!p || p.chat > 0 || typeof m !== 'string') return; m = m.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, ' ').trim().slice(0, 120); if (m) { p.chat = 1; this.ev.push({ e: 'chat', id, m }); } }
+  ready(id) { const p = this.players.get(id); if (!p || (this.phase !== 'intro' && this.phase !== 'result')) return; p.rdy = this.phase + this.rn; const h = [...this.players.values()].filter(q => !q.bot); this.ev.push({ e: 'rdy', n: h.filter(q => q.rdy === p.rdy).length, of: h.length }); if (h.every(q => q.rdy === p.rdy)) this.pt = Math.min(this.pt, this.phase === 'intro' ? 2.4 : 0.2); }
   voice(id) { const p = this.players.get(id); if (p) p.vt = 0.4; }
   input(id, m) { const p = this.players.get(id); if (!p || !m || !Number.isInteger(m.q)) return; p.q.push({ q: m.q, x: num(m.x, -1, 1), z: num(m.z, -1, 1), f: num(m.f, -10, 10), b: m.b & 63 }); if (p.q.length > 12) p.q.splice(0, p.q.length - 6); p.away = 0; }
   // ===== API для режимов (g)
@@ -69,6 +70,7 @@ export class Sim {
   _newMatch() { this.rn = 0; for (const p of this.players.values()) p.tot = 0; this._nextRound(); }
   _nextRound(force) {
     this._bots(); this.rn++;
+    if (!this.bag.length && !this.seen && this.modes.length > 5) { this.seen = 1; const e = ['floor', 'truck', 'money', 'chairs', 'soup'], q = this.modes.filter(m => e.includes(m.id)); for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; } this.bag = q; } // первый матч: самые понятные режимы
     if (!this.bag.length) { this.bag = this.modes.slice(); for (let i = this.bag.length - 1; i > 0; i--) { const j = Math.floor(this.rnd() * (i + 1)); [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]]; } if (this.mode && this.bag[0].id === this.mode.id && this.bag.length > 1) this.bag.push(this.bag.shift()); }
     let i = this.bag.findIndex(m => (m.min || 1) <= this.players.size); if (i < 0) i = 0;
     this.mode = force || this.bag.splice(i, 1)[0]; this.objs.clear(); this.W = world(); this.d = {}; this.order = []; this.res = null; this.t = 0; this.phase = 'intro'; this.pt = T_INTRO; this.left = this.mode.time; this.ended = false; this.changed = []; this.W.frozen = true;
@@ -191,7 +193,7 @@ export class Sim {
   }
   // ===== бот: режим говорит, куда и что делать, ядро бежит, прыгает и дерётся
   _ai(p) {
-    const a = p.ai, I = { x: 0, z: 0, f: p.yaw, b: 0 }; if (p.out) { a.t -= DT; if (a.t < 0) { a.t = 1 + this.rnd() * 3; a.w = this.alive[Math.floor(this.rnd() * this.alive.length)]?.id; } const v = this.players.get(a.w); if (v && !v.out) { const x = v.x - p.gx, z = v.z - p.gz, d = Math.hypot(x, z); if (d > 0.7) { I.x = x / d; I.z = z / d; } else if (this.rnd() < 0.03) I.b = BTN.ATK; } return I; }
+    const a = p.ai, I = { x: 0, z: 0, f: p.yaw, b: 0 }; if (p.out) { a.t -= DT; if (a.t < 0) { a.t = 1 + this.rnd() * 3; a.w = this.alive[Math.floor(this.rnd() * this.alive.length)]?.id; } const v = this.players.get(a.w); if (v && !v.out) { const x = v.x - p.gx, z = v.z - p.gz, d = Math.hypot(x, z); if (d > 0.7) { I.x = x / d; I.z = z / d; } else if (this.rnd() < 0.003) I.b = BTN.ATK; } return I; }
     if (this.phase !== 'play') return I;
     if (p.held) { if (this.rnd() < 0.12 + a.lvl * 0.15 && !(p.lb & 1)) I.b = 1; return I; }
     a.t -= DT; if (a.t <= 0 || !a.g) { a.t = 0.15 + this.rnd() * 0.35; a.g = this.mode.bot?.(this, p) || {}; a.wob = (this.rnd() - 0.5) * (1.2 - a.lvl); }
@@ -210,7 +212,7 @@ export class Sim {
     if (g.jump && p.gr && !(p.lb & BTN.JUMP)) I.b |= BTN.JUMP; if (g.b && !(p.lb & g.b)) I.b |= g.b;
     if (foe) { const fx = foe.x - p.x, fz = foe.z - p.z, fd = Math.hypot(fx, fz); if (fd < 1.8 && !p.act && !(p.lb & 51)) { const r = this.rnd(), k = 0.05 + a.lvl * 0.1; if (r < k) { I.x = fx / (fd || 1); I.z = fz / (fd || 1); const m = this.rnd(); if (Math.abs(wrap(Math.atan2(fx, fz) - p.yaw)) < 0.9) I.b |= p.carry || p.item ? BTN.ATK : m < 0.62 ? BTN.ATK : m < 0.8 ? BTN.HEAVY : m < 0.93 ? BTN.GRAB : BTN.SKILL; } } }
     if (p.carry && !(p.lb & 33)) { const e = this.floor(p.x + Math.sin(p.yaw) * 4, p.z + Math.cos(p.yaw) * 4) === null; if (e || p.ct > 1.6) I.b |= BTN.ATK; }
-    if (this.rnd() < 0.0007) this.say(p.id, Math.floor(this.rnd() * 8));
+    if (this.rnd() < 0.0002) this.say(p.id, Math.floor(this.rnd() * 8));
     return I;
   }
   // ===== сеть

@@ -1,7 +1,8 @@
 // Общие данные клиента и сервера. Единственный источник правды.
-export const TICK = 30, DT = 1 / TICK, SNAP_EVERY = 2; // снимок 15 раз в секунду
-export const MAX_PLAYERS = 24, BOT_FILL = 8, ROUNDS = 5; // боты добирают до BOT_FILL
-export const T_INTRO = 5, T_RESULT = 5, T_PODIUM = 12; // секунды фаз
+// Темп: за шаг игры проходит 1/30 с, а шагов в настоящей секунде TICK. 30 = полная скорость, 24 = на 20% спокойнее
+export const TICK = 24, DT = 1 / 30, SPEED = TICK * DT, SNAP_EVERY = 2;
+export const MAX_PLAYERS = 24, BOT_FILL = 6, ROUNDS = 5; // боты добирают до BOT_FILL
+export const T_INTRO = 9.6, T_RESULT = 7.2, T_PODIUM = 12; // фазы: 12, 9 и 15 настоящих секунд, «Понятно» от всех людей сокращает
 export const PR = 0.45, PH = 1.5, KILL_Y = -9; // радиус и рост бойца, ниже этого он выпал
 export const GRAV = 26, JUMP = 9.6, VMAX = 6.4; // прыжок: высота ~1.75 м, дальность с разбега ~4.7 м, с нырком ~7
 export const VOICE_RANGE = 1e9; // голос слышат все

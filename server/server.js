@@ -158,6 +158,7 @@ export async function startServer({ port = 8080, host, token = '', root = ROOT, 
     if (m.t === 'in') sim.input(c.id, m);
     else if (m.t === 'ch') sim.setChar(c.id, m.ch);
     else if (m.t === 'say') sim.say(c.id, m.i);
+    else if (m.t === 'rdy') sim.ready(c.id);
     else if (m.t === 'chat') sim.chat(c.id, m.m);
   }
   function join(c, m) {

@@ -113,6 +113,7 @@ export class Net {
       if (o.t === 'in') s.input(i, o);
       else if (o.t === 'ch') s.setChar(i, o.ch), (this.join.ch = o.ch);
       else if (o.t === 'say') s.say(i, o.i);
+      else if (o.t === 'rdy') s.ready(i);
       else if (o.t === 'chat') s.chat(i, o.m);
       return;
     }
