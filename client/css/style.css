@@ -259,4 +259,4 @@ body:not(.touch) #ping{left:auto;right:var(--r);transform:none;bottom:4px}
 .nm p.on{font-size:16px;max-width:230px;padding:8px 12px}
 .p-play #tools{opacity:.75}
 @media(min-width:1000px) and (min-height:600px){#mhr{font-size:22px!important;line-height:27px!important}#mhb{font-size:24px!important}}
-@media(min-width:1000px) and (min-height:600px){#mh,#mh.lg{top:calc(var(--t) + 56px);width:min(660px,calc(100% - 40px));height:58px}#mh.lg #mht{font-size:20px;line-height:23px}}
+@media(min-width:1000px) and (min-height:600px){#mh,#mh.lg{top:var(--t);width:min(660px,calc(100% - 610px));height:58px}#mh.lg #mht{font-size:20px;line-height:23px}}

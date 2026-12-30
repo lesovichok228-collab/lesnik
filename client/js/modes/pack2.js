@@ -186,7 +186,7 @@ const wind = {
   styles: { roof: { top: '#e6f1fb', side: '#c2785a' }, cov_larek: { top: '#2a5aa0', side: '#3f8fe0' }, cov_lift: { top: '#7a8294', side: '#c96a4a' }, cov_truba: { top: '#8a93a4', side: '#b85a3e' }, cov_ant: { top: '#7a8294', side: '#7a8294' }, cov_par: { top: '#f6fbff', side: '#a86a50' } },
   objects: O,
   build(c) {
-    const G = c.group, s = c.s = { cov: new Map(), L: [], clk: 0, a: 0, A: 0, ph: 0, n: 0, sh: new Set(), ar: [], rip: [], sn: 0 };
+    const G = c.group, s = c.s = { cov: new Map(), L: [], clk: 0, a: 0, A: 0, ph: 0, n: 0, sh: [], ar: [], rip: [], sn: 0 };
     const I = c.info || {}; for (const [id, t, x, z] of I.cov || []) { const m = (COVM[t] || COVM.truba)(); m.position.set(x, 0, z); G.add(m); s.cov.set(id, { m, t, x, z, k: 0 }); }
     s.hw = I.hw || 9; s.hd = I.hd || 6;
     // дом под крышей: девять этажей окон
