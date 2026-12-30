@@ -2,4 +2,4 @@
 // Если клиент лежит отдельно (например, на GitHub Pages), впишите сюда: 'https://ваш-сервер'
 window.LESNIK_SERVER = '';
 // Ссылка для кнопки «Позвать»: 'https://t.me/имя_бота/имя_игры'
-window.LESNIK_BOT = '';
+window.LESNIK_BOT = 'https://t.me/lesnik3d_bot/bomzhnik2';
